@@ -208,8 +208,8 @@ class Batch extends Proxy {
             return $this;
         }
         if (is_callable($sort)) {
-            $c = cue($sort, $this);
-            $keys ? uasort($lot, $c) : usort($lot, $c);
+            $t = tie($sort, $this);
+            $keys ? uasort($lot, $t) : usort($lot, $t);
             $this->lot = $lot;
             return $this;
         }
@@ -259,12 +259,12 @@ class Batch extends Proxy {
         $deep = is_string($key) && false !== strpos(strtr($key, ["\\." => P]), '.');
         $lot =& $this->lot;
         if (!is_string($value) && is_callable($value)) {
-            $c = cue($value, $this);
+            $t = tie($value, $this);
             foreach ($lot as $k => &$v) {
                 if (!is_array($v)) {
                     continue;
                 }
-                $deep ? set($v, $key, $c($v, $k)) : ($v[$key] = $c($v, $k));
+                $deep ? set($v, $key, $t($v, $k)) : ($v[$key] = $t($v, $k));
             }
         } else {
             foreach ($lot as &$v) {

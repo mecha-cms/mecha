@@ -8,18 +8,17 @@
  * -----------------------------------------
  */
 
-define('VERSION', '4.0.0'); // Current version
-
-define('D', DIRECTORY_SEPARATOR); // Directory separator
-define('N', PHP_EOL); // Line break
-define('P', "\u{001A}"); // Placeholder character
-define('S', "\u{200C}"); // Invisible character
-
+define('D', DIRECTORY_SEPARATOR);
 define('PATH', __DIR__);
-define('ENGINE', PATH . D . 'engine');
-define('LOT', PATH . D . 'lot');
 
 define('TEST', true); // Change to `true` to enable test mode
+define('VERSION', '4.0.0'); // Current version
+
+define('N', PHP_EOL);
+define('P', "\u{001A}");
+define('S', "\u{200C}");
+
+define('LOT', PATH . D . 'lot');
 
 // When working with virtual host feature on a server —especially an Apache web server— you may find that the
 // application’s link format is not formed properly after installation. Typically, this issue is indicated by a messy
@@ -40,5 +39,4 @@ if (0 !== strpos(PATH . D, $r . D)) {
     // $_SERVER['DOCUMENT_ROOT'] = '/srv/http';
 }
 
-require ENGINE . D . 'f.php';
-require ENGINE . D . 'fire.php';
+require PATH . D . 'boot' . D . 'index.php';

@@ -30,7 +30,7 @@ abstract class Proxy implements ArrayAccess, Countable, IteratorAggregate, JsonS
         return ($c[$k][$key] = false);
     }
 
-    private static function _fire(string $kin, array $lot, $that = null) {
+    private static function _hit(string $kin, array $lot, $that = null) {
         foreach (self::c3n() as $k) {
             if (!empty(self::$_[$k]) && array_key_exists($kin, self::$_[$k])) {
                 $v = self::$_[$k][$kin];
@@ -43,7 +43,7 @@ abstract class Proxy implements ArrayAccess, Countable, IteratorAggregate, JsonS
                     if (isset($v[2])) {
                         $lot = array_slice($lot, 0, $v[2]);
                     }
-                    return fire($v[0], $lot, $that);
+                    return hit($v[0], $lot, $that);
                 }
                 return $v[0];
             }
@@ -65,7 +65,7 @@ abstract class Proxy implements ArrayAccess, Countable, IteratorAggregate, JsonS
     }
 
     public function __call(string $kin, array $lot = []) {
-        return self::_fire($kin, $lot, $this);
+        return self::_hit($kin, $lot, $this);
     }
 
     public function __clone(): void {}
@@ -153,7 +153,7 @@ abstract class Proxy implements ArrayAccess, Countable, IteratorAggregate, JsonS
     }
 
     public static function __callStatic(string $kin, array $lot = []) {
-        return self::_fire($kin, $lot);
+        return self::_hit($kin, $lot);
     }
 
     public static function __set_state(array $lot): object {

@@ -7,11 +7,19 @@ class Hook extends Proxy {
     protected static $current;
     protected static $lot;
 
-    public static function fire($name, array $lot = [], $that = null, $scope = null) {
+    public static function get(?string $name = null) {
+        $c = static::class;
+        if (isset($name)) {
+            return self::$lot[1][$c][$name] ?? null;
+        }
+        return self::$lot[1][$c] ?? [];
+    }
+
+    public static function hit($name, array $lot = [], $that = null, $scope = null) {
         $c = static::class;
         if (is_array($name)) {
             foreach ($name as $v) {
-                if (null !== ($r = self::fire($v, $lot, $that, $scope))) {
+                if (null !== ($r = self::hit($v, $lot, $that, $scope))) {
                     $lot[0] = $r;
                 }
             }
@@ -23,27 +31,19 @@ class Hook extends Proxy {
             }
             if (null !== $that) {
                 foreach (self::$lot[1][$c][$name] as $v) {
-                    if (null !== ($r = fire($v['task'], $lot, $that, $scope))) {
+                    if (null !== ($r = hit($v['task'], $lot, $that, $scope))) {
                         $lot[0] = $r;
                     }
                 }
             } else {
                 foreach (self::$lot[1][$c][$name] as $v) {
-                    if (null !== ($r = fire($v['task'], $lot))) {
+                    if (null !== ($r = hit($v['task'], $lot))) {
                         $lot[0] = $r;
                     }
                 }
             }
         }
         return $lot[0] ?? null;
-    }
-
-    public static function get(?string $name = null) {
-        $c = static::class;
-        if (isset($name)) {
-            return self::$lot[1][$c][$name] ?? null;
-        }
-        return self::$lot[1][$c] ?? [];
     }
 
     public static function is(?string $name = null) {
