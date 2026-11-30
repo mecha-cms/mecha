@@ -482,10 +482,6 @@ function eat(?string $value) {
     return "" !== ($s = htmlspecialchars($value ?? "", ENT_HTML5 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false)) ? $s : null;
 }
 
-function eq($a, $b) {
-    return $b === q($a);
-}
-
 function exist($path, $type = null) {
     static $c = [];
     $test = match ($type) {
@@ -772,10 +768,6 @@ function g(string $folder, $x = null, $deep = 0, $keys = true) {
     }
 }
 
-function ge($a, $b) {
-    return q($a) >= $b;
-}
-
 function get(array $from, string $key, string $join = '.') {
     if (!$from) {
         return null;
@@ -789,10 +781,6 @@ function get(array $from, string $key, string $join = '.') {
         $from =& $from[$key];
     }
     return $from;
-}
-
-function gt($a, $b) {
-    return q($a) > $b;
 }
 
 function h(?string $value, string $join = '-', $f = false, string $keep = "") {
@@ -938,10 +926,6 @@ function last(array $value) {
     return $value[array_key_last($value)] ?? null;
 }
 
-function le($a, $b) {
-    return q($a) <= $b;
-}
-
 function let(array &$from, string $key, string $join = '.') {
     if (!$from) {
         return false;
@@ -998,10 +982,6 @@ function &lot(...$lot) {
         $GLOBALS[$lot[0]] = $r;
     }
     return $r;
-}
-
-function lt($a, $b) {
-    return q($a) < $b;
 }
 
 function m($value, array $a, array $b) {
@@ -1090,10 +1070,6 @@ function n(?string $value, $tab = '    ', string $c = ' ') {
         $s = strtr($s, ["\t" => $tab]);
     }
     return "" !== $s ? $s : null;
-}
-
-function ne($a, $b) {
-    return q($a) !== $b;
 }
 
 function not(array $value, $valid = null, $keys = false, $that = null, $scope = 'static') {
