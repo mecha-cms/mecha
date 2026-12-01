@@ -1,24 +1,24 @@
 [submodule "mecha-cms/x.asset"]
-  path = lot/x/asset
+  path = boot/x/asset
   url = https://github.com/mecha-cms/x.asset.git
 [submodule "mecha-cms/x.layout"]
-  path = lot/x/layout
+  path = boot/x/layout
   url = https://github.com/mecha-cms/x.layout.git
 [submodule "mecha-cms/x.link"]
-  path = lot/x/link
+  path = boot/x/link
   url = https://github.com/mecha-cms/x.link.git
 [submodule "mecha-cms/x.markdown"]
-  path = lot/x/markdown
+  path = boot/x/markdown
   url = https://github.com/mecha-cms/x.markdown.git
 [submodule "mecha-cms/x.page"]
-  path = lot/x/page
+  path = boot/x/page
   url = https://github.com/mecha-cms/x.page.git
 [submodule "mecha-cms/x.test"]
-  path = lot/x/test
+  path = boot/x/test
   url = https://github.com/mecha-cms/x.test.git
 [submodule "mecha-cms/x.y-a-m-l"]
-  path = lot/x/y-a-m-l
+  path = boot/x/y-a-m-l
   url = https://github.com/mecha-cms/x.y-a-m-l.git
 [submodule "mecha-cms/y.log"]
-  path = lot/y/log
+  path = boot/y/log
   url = https://github.com/mecha-cms/y.log.git

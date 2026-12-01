@@ -17,7 +17,7 @@
     },
     "lock": false,
     "sort-packages": true,
-    "vendor-dir": "engine/vendor"
+    "vendor-dir": ".vendor"
   },
   "description": "Minimalist content management system.",
   "extra": {

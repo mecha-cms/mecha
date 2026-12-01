@@ -1,6 +1,6 @@
 # Deny access to file(s) with `.` prefix
 <FilesMatch '^[.]'>
-  Deny from all
+  Require all denied
 </FilesMatch>
 
 # Deny access to folder(s)

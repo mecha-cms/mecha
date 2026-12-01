@@ -10,13 +10,12 @@
 
 define('D', DIRECTORY_SEPARATOR);
 define('PATH', __DIR__);
-
 define('TEST', true); // Change to `true` to enable test mode
 define('VERSION', '4.0.0'); // Current version
 
 define('N', PHP_EOL);
-define('P', "\u{001A}");
-define('S', "\u{200C}");
+define('P', "\u{001a}");
+define('S', "\u{200c}");
 
 define('LOT', PATH . D . 'lot');
 
@@ -34,8 +33,8 @@ define('LOT', PATH . D . 'lot');
 // If you don’t have access to modify the web server configuration file(s) to make the `DocumentRoot` value consistent
 // with the `PATH` constant value, you can enter the value manually here. Mecha does not use this variable much for file
 // and folder operation(s), so this change will not affect much.
-$_SERVER['DOCUMENT_ROOT'] = $r = rtrim(strtr($_SERVER['DOCUMENT_ROOT'] ?? PATH, '/', D), D);
-if (0 !== strpos(PATH . D, $r . D)) {
+$_SERVER['DOCUMENT_ROOT'] = $root = rtrim(strtr($_SERVER['DOCUMENT_ROOT'] ?? PATH, '/', D), D);
+if (0 !== strpos(PATH . D, $root . D)) {
     // $_SERVER['DOCUMENT_ROOT'] = '/srv/http';
 }
 

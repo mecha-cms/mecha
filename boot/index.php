@@ -281,7 +281,6 @@ function c(?string $value, $f = false, string $keep = "") {
     return "" !== $s ? $s : null;
 }
 
-// Convert class name to file name
 function c2f(?string $value, $f = false) {
     $value = implode(D, map(explode(P, strtr($value ?? "", "\\/", P . P)), static function ($v) use ($f) {
         return ltrim(strtr(h($v, '-', $f, '_') ?? "", [
@@ -421,7 +420,6 @@ function delete(string $path, $purge = true) {
     return null;
 }
 
-// Remove empty array, empty string, and `null` value from array
 function drop(array $value, ?callable $valid = null, $that = null, $scope = 'static') {
     if (!$value) {
         return null;
@@ -543,7 +541,6 @@ function f(?string $value, $f = true, string $keep = "") {
     return "" !== $s ? $s : null;
 }
 
-// Convert file name to class name
 function f2c(?string $value, $f = false) {
     $value = implode("\\", map(explode(P, strtr($value ?? "", "\\/", P . P)), static function ($v) use ($f) {
         return p(strtr($v, ['.' => '__']), $f, '_');
@@ -551,7 +548,6 @@ function f2c(?string $value, $f = false) {
     return "" !== $value ? $value : null;
 }
 
-// Convert file name to property name
 function f2p(?string $value, $f = false) {
     $value = implode("\\", map(explode(P, strtr($value ?? "", "\\/", P . P)), static function ($v) use ($f) {
         return c(strtr($v, ['.' => '__']), $f, '_');
@@ -1114,7 +1110,6 @@ function p(?string $value, $f = false, string $keep = "") {
     return "" !== $s ? $s : null;
 }
 
-// Convert property name to file name
 function p2f(?string $value, $f = false) {
     $value = implode(D, map(explode(P, strtr($value ?? "", "\\/", P . P)), static function ($v) use ($f) {
         return strtr(h($v, '-', $f, '_') ?? "", ['__' => '.']);
@@ -1384,7 +1379,6 @@ function shift(array &$value, $keys = false) {
     return array_shift($value);
 }
 
-// Tidy file size <https://en.wikipedia.org/wiki/Byte#Multiple-byte_units>
 function size(float $size, ?string $unit = null, int $fix = 2, int $base = 1000) {
     $x = match ($base) {
         1000 => ['B', 'KB', 'MB', 'GB', 'TB'],
@@ -1537,7 +1531,6 @@ function store(string $path, array $blob, ?string $as = null) {
     return move_uploaded_file($blob['path'], $file) ? path($file) : null;
 }
 
-// Get file content line by line
 function stream(string $path, ?int $limit = 1024) {
     if (is_file($path) && $h = fopen($path, 'r')) {
         $limit = is_int($limit) ? $limit + 1 : $limit;
@@ -1828,18 +1821,19 @@ if ('application/json' === strtolower(type() ?? "")) {
     }
 }
 
-// Load class(es)…
+// Watch `.\boot\kernel\**.php`
 d($folder = __DIR__ . D . 'kernel', static function ($object, $f) use ($folder) {
+    // Load `.\boot\plug\**.php`
     if (is_file($file = dirname($folder) . D . 'plug' . D . $f . '.php')) {
         extract(lot(), EXTR_SKIP);
         require $file;
-    }
-    // Load plug(s) of extension(s) and layout(s)…
-    foreach (glob(dirname($folder, 2) . D . 'lot' . D . '{x,y}' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
-        if (!is_file(dirname($file = stream_resolve_include_path($v), 3) . D . 'index.php')) {
-            continue; // Skip in-active extension(s) and layout(s)
+        // Load `.\{x,y}\*\boot\plug\**.php`
+        foreach (glob(dirname($folder) . D . '{x,y}' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+            if (!is_file(dirname($v, 3) . D . 'index.php')) {
+                continue; // Skip in-active extension(s) and layout(s)
+            }
+            require $v;
         }
-        require $file;
     }
 });
 
@@ -1899,67 +1893,71 @@ $sub = "" !== $sub ? '/' . $sub : null;
 lot('link', $link = new Link($scheme . '://' . $host . $path . $query . $hash));
 
 try {
+    $eat = strlen(__DIR__ . D);
+    // Load `.\{x,y}\*\boot\index.php`
+    foreach (glob(__DIR__ . D . '{x,y}' . D . '*' . D . 'boot' . D . 'index.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+        [$n, $name] = explode(D, substr($v, $eat), 3);
+        if (empty(lot(strtoupper($n))[0][$name]) && is_file(dirname($v, 2) . D . 'index.php')) {
+            (static function ($v) {
+                extract(lot(), EXTR_SKIP);
+                require $v;
+            })($v);
+        }
+    }
     $uses = [];
-    foreach (glob(dirname(__DIR__) . D . 'lot' . D . '{x,y}' . D . '*' . D . 'index.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
-        $n = basename($folder = dirname($v = stream_resolve_include_path($v)));
-        if (empty(lot(strtoupper($r = basename(dirname($folder))))[0][$v])) {
-            $uses[$v] = content($folder . D . '.stack') ?? $r . '.' . $n;
-            // Load state(s)…
-            State::set($r . '.' . ($k = strtr($n, ['.' => "\\."])), []);
-            if (is_file($v = $folder . D . 'state.php')) {
+    // Load `.\{x,y}\*\index.php`
+    foreach (glob(__DIR__ . D . '{x,y}' . D . '*' . D . 'index.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+        [$n, $name] = explode(D, substr($v, $eat), 3);
+        if (empty(lot(strtoupper($n))[0][$name])) {
+            $uses[$v] = content(dirname($v) . D . '.stack') ?? $n . '.' . $name;
+            State::set($n . '.' . ($k = strtr($name, ['.' => "\\."])), []);
+            if (is_file($v = dirname($v) . D . 'state.php')) {
                 (static function ($k, $v, $lot) {
                     extract(lot(), EXTR_SKIP);
-                    State::set($r . '.' . $k, array_replace_recursive((array) require $v, $lot));
-                })($k, $v, $state[$r][$n] ?? []);
+                    State::set($n . '.' . $k, array_replace_recursive((array) require $v, $lot));
+                })($k, $v, $state[$n][$name] ?? []);
             }
         }
     }
     natsort($uses);
-    foreach ($uses = array_keys($uses) as $use) {
-        lot(strtoupper(basename(dirname($use, 2))))[1][] = $use;
-    }
-    // Load class(es)…
-    foreach ($uses as $v) {
-        d($folder = dirname($v) . D . 'boot' . D . 'kernel', static function ($object, $f) use ($folder) {
+    $uses = array_keys($uses);
+    // Watch `.\{x,y}\*\boot\kernel\**.php`
+    foreach ($uses as $use) {
+        [$n, $name] = explode(D, substr($use, $eat), 3);
+        d($folder = dirname($use) . D . 'boot' . D . 'kernel', static function ($object, $f) use ($folder) {
+            // Load `.\{x,y}\*\boot\plug\**.php`
             if (is_file($file = dirname($folder) . D . 'plug' . D . $f . '.php')) {
                 extract(lot(), EXTR_SKIP);
                 require $file;
-            }
-            // Load plug(s) of other extension(s) and layout(s)…
-            foreach (glob(dirname($folder, 3) . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
-                if ($file === ($v = stream_resolve_include_path($v))) {
-                    continue; // Skip current plug
+                foreach (glob(dirname($folder, 3) . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+                    if ($file !== $v && is_file(dirname($v, 3) . D . 'index.php')) {
+                        require $v;
+                    }
                 }
-                if (!is_file(dirname($v, 3) . D . 'index.php')) {
-                    continue; // Skip in-active extension(s) and layout(s)
-                }
-                require $v;
             }
         });
+        lot(strtoupper($n))[1][] = $name;
     }
     // Load extension(s) and layout(s)…
-    foreach ($uses as $v) {
-        (static function ($v) {
+    foreach ($uses as $use) {
+        (static function ($use) {
             // Load task(s)…
-            if (is_file($k = dirname($v) . D . 'task.php')) {
-                (static function ($k) {
+            if (is_file($task = dirname($use) . D . 'task.php')) {
+                (static function ($v) {
                     extract(lot(), EXTR_SKIP);
-                    require $k;
-                })($k);
+                    require $v;
+                })($task);
             }
             extract(lot(), EXTR_SKIP);
-            require $v;
-        })($v);
+            require $use;
+        })($use);
     }
 } catch (Throwable $e) {
-    // Core error?
-    if (0 === strpos($file = $e->getFile(), __DIR__ . D)) {
-        file_put_contents(__DIR__ . D . 'log' . D . 'error', ((string) $e) . PHP_EOL, FILE_APPEND);
+    [$n, $name] = explode(D, substr($e->getFile(), $eat), 3);
+    file_put_contents(__DIR__ . D . 'log' . D . 'error' . ('x' === $n || 'y' === $n ? '-' . $n : ""), ((string) $e) . PHP_EOL, FILE_APPEND);
     // Catch error that occurs in the extension and layout file(s) then immediately disable!
-    } else {
-        [$k, $name] = explode(D, substr($file, strlen($folder = LOT . D)), 3);
-        file_put_contents(__DIR__ . D . 'log' . D . 'error-' . $k, ((string) $e) . PHP_EOL, FILE_APPEND);
-        rename($folder . $k . D . $name . D . 'index.php', $folder . $k . D . $name . D . '.index.php');
+    if ('x' === $n || 'y' === $n) {
+        rename(__DIR__ . D . $n . D . $name . D . 'index.php', __DIR__ . D . $n . D . $name . D . '.index.php');
     }
 }
 
@@ -1972,16 +1970,16 @@ type('text/' . (error_get_last() ? 'plain' : 'html'));
 // Set default time zone and locale
 zone($state->zone);
 
-// Run task(s) if any…
+// Load task(s)…
 if (is_file($task = PATH . D . 'task.php')) {
-    (static function ($f) {
+    (static function ($v) {
         extract(lot(), EXTR_SKIP);
-        require $f;
+        require $v;
     })($task);
 }
 
-// Reset all possible global variable(s) to keep the presence of user-defined variable(s) clean. We don’t use
-// special feature to define variable in the response so clearing user data on global scope becomes necessary.
-unset($e, $f, $file, $folder, $hash, $host, $k, $n, $name, $path, $port, $q, $query, $r, $scheme, $sub, $task, $use, $uses, $v, $value, $x);
+// Reset all possible global variable(s) to keep the presence of user-defined variable(s) clean. We don’t use special
+// feature to define variable in the response so clearing user data on global scope becomes necessary.
+unset($eat, $file, $folder, $hash, $host, $k, $left, $n, $path, $port, $q, $query, $r, $root, $scheme, $sub, $task, $use, $uses, $v, $value);
 
 Hook::hit(['set', 'get', 'let']);
