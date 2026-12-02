@@ -41,9 +41,9 @@ function all(array $value, $valid = null, $that = null, $scope = 'static') {
             return $v === $valid;
         };
     }
-    $t = tie($valid, $that, $scope);
+    $p = pin($valid, $that, $scope);
     foreach ($value as $k => $v) {
-        if (!$t($v, $k)) {
+        if (!$p($v, $k)) {
             return false;
         }
     }
@@ -59,9 +59,9 @@ function any(array $value, $valid = null, $that = null, $scope = 'static') {
             return $v === $valid;
         };
     }
-    $t = tie($valid, $that, $scope);
+    $p = pin($valid, $that, $scope);
     foreach ($value as $k => $v) {
-        if ($t($v, $k)) {
+        if ($p($v, $k)) {
             return true;
         }
     }
@@ -319,16 +319,6 @@ function choke(int $for = 1, $key = 0) {
     return false;
 }
 
-function concat(array $value, ...$lot) {
-    // `concat([…], […], […], false)`
-    if (count($lot) > 1 && false === last($lot)) {
-        array_pop($lot);
-        return array_merge($value, ...$lot);
-    }
-    // `concat([…], […], […])`
-    return array_merge_recursive($value, ...$lot);
-}
-
 function content(string $path, ?string $value = null, $seal = null) {
     if (null !== $value) {
         if (is_dir($path) || (is_file($path) && !is_writable($path))) {
@@ -370,7 +360,7 @@ function cookie(...$lot) {
     if (!is_array($with)) {
         $with = ['expires' => $with];
     }
-    $with = array_replace([
+    $with = patch([
         'domain' => "",
         'expires' => '+1 day',
         'httponly' => true, // Safe by default
@@ -428,7 +418,7 @@ function drop(array $value, ?callable $valid = null, $that = null, $scope = 'sta
     if (!$value) {
         return null;
     }
-    $t = tie($valid ??= function ($v, $k) {
+    $p = pin($valid ??= function ($v, $k) {
         return "" === $v || null === $v || [] === $v;
     }, $that, $scope);
     foreach ($value as $k => $v) {
@@ -439,7 +429,7 @@ function drop(array $value, ?callable $valid = null, $that = null, $scope = 'sta
                 unset($value[$k]); // Drop!
             }
         } else {
-            if ($t($v, $k)) {
+            if ($p($v, $k)) {
                 unset($value[$k]); // Drop!
             }
         }
@@ -458,7 +448,7 @@ function e($value, array $lot = []) {
             }
             return false !== strpos($value, '.') ? (float) $value : (int) $value;
         }
-        if (array_key_exists($value, $lot = array_replace([
+        if (array_key_exists($value, $lot = patch([
             'FALSE' => false,
             'NULL' => null,
             'TRUE' => true,
@@ -501,7 +491,7 @@ function exist($path, $type = null) {
             }
             continue;
         }
-        if ($r = stream_resolve_include_path($v)) {
+        if ($r = path($v)) {
             if (!$test || $test($r)) {
                 return ($c[$test][$v] = $r);
             }
@@ -514,7 +504,7 @@ function exist($path, $type = null) {
         }
         foreach (spew($v) as $vv) {
             foreach (glob($vv, GLOB_NOSORT) ?: [] as $r) {
-                $r = stream_resolve_include_path($r);
+                $r = path($r);
                 if ($r && (!$test || $test($r))) {
                     return ($c[$test][$v] = $r);
                 }
@@ -525,21 +515,11 @@ function exist($path, $type = null) {
     return false;
 }
 
-function extend(array $value, ...$lot) {
-    // `extend([…], […], […], false)`
-    if (count($lot) > 1 && false === last($lot)) {
-        array_pop($lot);
-        return array_replace($value, ...$lot);
-    }
-    // `extend([…], […], […])`
-    return array_replace_recursive($value, ...$lot);
-}
-
 function f(?string $value, $f = true, string $keep = "") {
     static $lot = (array) lot('F');
     $s = strip_tags(html_entity_decode($value ?? "", ENT_HTML5 | ENT_QUOTES, 'UTF-8'));
     if (!$f || is_array($f)) {
-        $s = $lot ? strtr($s, array_replace($lot, false === $f ? [] : (array) $f)) : $s;
+        $s = $lot ? strtr($s, patch($lot, false === $f ? [] : (array) $f)) : $s;
     }
     $s = preg_replace('/[^\p{L}\p{M}\p{N}' . x($keep) . ']+/u', ' ', $s);
     return "" !== $s ? $s : null;
@@ -722,9 +702,9 @@ function find(array $value, callable $valid, $that = null, $scope = 'static') {
     if (!$value) {
         return null;
     }
-    $t = tie($valid, $that, $scope);
+    $p = pin($valid, $that, $scope);
     foreach ($value as $k => $v) {
-        if ($t($v, $k)) {
+        if ($p($v, $k)) {
             return $v;
         }
     }
@@ -810,7 +790,7 @@ function has(array $from, string $key, string $join = '.') {
 }
 
 function hit(callable $task, array $lot = [], $that = null, $scope = 'static') {
-    return tie($task, $that, $scope)(...$lot);
+    return pin($task, $that, $scope)(...$lot);
 }
 
 function hook(...$lot) {
@@ -857,10 +837,10 @@ function is(array $value, $valid = null, $keys = false, $that = null, $scope = '
             return $v === $valid;
         };
     }
+    $p = pin($valid, $that, $scope);
     $r = [];
-    $t = tie($valid, $that, $scope);
     foreach ($value as $k => $v) {
-        if (!$t($v, $k)) {
+        if (!$p($v, $k)) {
             continue;
         }
         if ($keys) {
@@ -1022,7 +1002,7 @@ function &lot(...$lot) {
     };
     if (0 === ($limit = count($lot)) || 1 === $limit && is_array($lot[0])) {
         $r = [];
-        foreach (array_replace($GLOBALS, $lot[0] ?? []) as $k => $v) {
+        foreach (patch($GLOBALS, $lot[0] ?? [], false) as $k => $v) {
             if ($test($k)) {
                 $r[$k] = $v;
             }
@@ -1051,9 +1031,9 @@ function map(array $value, callable $at, $that = null, $scope = 'static') {
     if (!$value) {
         return $value;
     }
-    $t = tie($at, $that, $scope);
+    $p = pin($at, $that, $scope);
     foreach ($value as $k => $v) {
-        $value[$k] = $t($v, $k);
+        $value[$k] = $p($v, $k);
     }
     return $value;
 }
@@ -1139,10 +1119,10 @@ function not(array $value, $valid = null, $keys = false, $that = null, $scope = 
             return $v === $valid;
         };
     }
+    $p = pin($valid, $that, $scope);
     $r = [];
-    $t = tie($valid, $that, $scope);
     foreach ($value as $k => $v) {
-        if ($t($v, $k)) {
+        if ($p($v, $k)) {
             continue;
         }
         if ($keys) {
@@ -1229,11 +1209,46 @@ function pair(string $value) {
     return $r;
 }
 
+function patch(array $value, ...$values) {
+    $deep = true;
+    if (count($values) > 1) {
+        $last = last($values);
+        if (false === $last || true === $last || is_int($last) && $last >= 0) {
+            $deep = array_pop($values);
+        }
+    }
+    foreach ($values as $v) {
+        if (0 === $deep || false === $deep) {
+            $value = array_replace($value, $v);
+        } else if (true === $deep) {
+            $value = array_replace_recursive($value, $v);
+        } else {
+            $patch = static function ($a, $b, $d) use (&$patch) {
+                foreach ($b as $k => $v) {
+                    $a[$k] = $d > 0 && is_array($v) && is_array($a[$k] ?? 0) ? $patch($a[$k], $v, $d - 1) : $v;
+                }
+                return $a;
+            };
+            $value = $patch($value, $v, $deep);
+        }
+    }
+    return $value;
+}
+
 function path(?string $value) {
     if (0 === strpos($value = strtr($value ?? "", '/', D), D) && 0 !== strpos($value, PATH . D)) {
         $value = PATH . $value;
     }
     return stream_resolve_include_path(rtrim($value, D)) ?: null;
+}
+
+function pin(callable $task, $that = null, $scope = 'static') {
+    $task = $task instanceof Closure ? $task : Closure::fromCallable($task);
+    if (is_string($that)) {
+        $scope = $that;
+        $that = null;
+    }
+    return $that ? $task->bindTo($that, $scope) : $task;
 }
 
 function pluck(array $from, string $key, $value = null, $that = null, $scope = 'static') {
@@ -1339,7 +1354,7 @@ function r(?string $value, $from, $to = null, $strict = true) {
         $to = array_fill(0, count($from), $to);
     }
     // `r('…', ['…', '…'], ['…', '…'])`
-    return "" !== ($value = strtr($value, array_combine($from, array_replace($from, $to)))) ? $value : null;
+    return "" !== ($value = strtr($value, array_combine($from, patch($from, $to)))) ? $value : null;
 }
 
 function s($value, array $lot = []) {
@@ -1638,15 +1653,6 @@ function t(?string $value, string $open = '"', ?string $close = null) {
     return "" !== $s ? $s : null;
 }
 
-function tie(callable $task, $that = null, $scope = 'static') {
-    $task = $task instanceof Closure ? $task : Closure::fromCallable($task);
-    if (is_string($that)) {
-        $scope = $that;
-        $that = null;
-    }
-    return $that ? $task->bindTo($that, $scope) : $task;
-}
-
 function token($key = 0, $for = '+1 minute') {
     $past = $_SESSION['token'][$key] ?? [0, ""];
     if ($past[0] > time()) {
@@ -1898,7 +1904,7 @@ if ('application/json' === strtolower(type() ?? "")) {
             return $r;
         };
         foreach ($_FILES as $k => $v) {
-            $_POST[$k] = array_replace_recursive($_POST[$k] ?? [], $tidy($v));
+            $_POST[$k] = patch($_POST[$k] ?? [], $tidy($v));
         }
     }
 }
@@ -1941,7 +1947,7 @@ $host = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? "";
 $port = (int) ($_SERVER['SERVER_PORT'] ?? 0);
 $scheme = 'http' . (443 === $port || 'off' !== ($_SERVER['HTTPS'] ?? 'off') ? 's' : "");
 
-[$path, $query] = array_replace(["", ""], explode('?', $_SERVER['REQUEST_URI'], 2));
+[$path, $query] = patch(["", ""], explode('?', $_SERVER['REQUEST_URI'], 2));
 
 $path = trim(strtr($path, [
     "\\" => '/',
@@ -1996,7 +2002,7 @@ try {
             if (is_file($v = dirname($v) . D . 'state.php')) {
                 (static function ($k, $v, $lot) {
                     extract(lot(), EXTR_SKIP);
-                    State::set($n . '.' . $k, array_replace_recursive((array) require $v, $lot));
+                    State::set($n . '.' . $k, patch((array) require $v, $lot));
                 })($k, $v, $state[$n][$name] ?? []);
             }
         }

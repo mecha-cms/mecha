@@ -168,7 +168,7 @@ class State extends Proxy {
         } else {
             set($r, $key, $value);
         }
-        self::$lot[$c] = array_replace_recursive(self::$lot[$c] ?? [], $r);
+        self::$lot[$c] = patch(self::$lot[$c] ?? [], $r);
     }
 
 }

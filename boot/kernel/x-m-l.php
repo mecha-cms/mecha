@@ -102,7 +102,7 @@ class XML extends Proxy {
         $this->deep = $deep;
         $this->strict = $strict;
         if (is_array($value)) {
-            $this->lot = array_replace_recursive($this->lot, $value);
+            $this->lot = patch($this->lot, $value);
         } else if (is_object($value) && $value instanceof self) {
             $this->lot[0] = $value[0];
             $this->lot[1] = $value[1];

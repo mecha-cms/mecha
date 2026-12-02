@@ -208,13 +208,13 @@ class Batch extends Proxy {
             return $this;
         }
         if (is_callable($sort)) {
-            $t = tie($sort, $this);
-            $keys ? uasort($lot, $t) : usort($lot, $t);
+            $f = pin($sort, $this);
+            $keys ? uasort($lot, $f) : usort($lot, $f);
             $this->lot = $lot;
             return $this;
         }
         if (is_array($sort)) {
-            [$d, $k, $v] = array_replace([1, "", null], $sort);
+            [$d, $k, $v] = patch([1, "", null], $sort);
         } else {
             $d = $sort;
             $k = $v = null;
@@ -250,32 +250,6 @@ class Batch extends Proxy {
 
     public function values() {
         return new static(array_values($this->lot), $this->join);
-    }
-
-    public function with($key, $value = null) {
-        if (!$this->lot) {
-            return $this;
-        }
-        $deep = is_string($key) && false !== strpos(strtr($key, ["\\." => P]), '.');
-        $lot =& $this->lot;
-        if (!is_string($value) && is_callable($value)) {
-            $t = tie($value, $this);
-            foreach ($lot as $k => &$v) {
-                if (!is_array($v)) {
-                    continue;
-                }
-                $deep ? set($v, $key, $t($v, $k)) : ($v[$key] = $t($v, $k));
-            }
-        } else {
-            foreach ($lot as &$v) {
-                if (!is_array($v)) {
-                    continue;
-                }
-                $deep ? set($v, $key, $value) : ($v[$key] = $value);
-            }
-        }
-        unset($lot, $v);
-        return $this;
     }
 
     public static function from(...$lot) {

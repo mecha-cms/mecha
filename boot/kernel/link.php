@@ -166,14 +166,14 @@ class Link extends Proxy {
     public function path(array $lot = []) {
         if ($lot) {
             $path = trim($this->_path() ?? "", '/');
-            return '/' . implode('/', array_replace(explode('/', $path), $lot));
+            return '/' . implode('/', patch(explode('/', $path), $lot));
         }
         return $this->_path();
     }
 
     public function query(array $lot = []) {
         if ($lot) {
-            return To::query(array_replace_recursive(From::query($this->_query()), $lot));
+            return To::query(patch(From::query($this->_query()), $lot));
         }
         return $this->_query();
     }
