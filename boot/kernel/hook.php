@@ -107,7 +107,7 @@ class Hook extends Proxy {
                     'task' => $task
                 ];
                 if (count(self::$lot[1][$c][$name]) > 1) {
-                    usort(self::$lot[1][$c][$name], function ($a, $b) {
+                    usort(self::$lot[1][$c][$name], static function ($a, $b) {
                         return $a['stack'] <=> $b['stack'];
                     });
                 }

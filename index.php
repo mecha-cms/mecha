@@ -10,6 +10,7 @@
 
 define('D', DIRECTORY_SEPARATOR);
 define('PATH', __DIR__);
+
 define('TEST', true); // Change to `true` to enable test mode
 define('VERSION', '4.0.0'); // Current version
 

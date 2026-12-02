@@ -155,6 +155,7 @@ class File extends Proxy {
             'css' => 'text/css',
             // <https://www.rfc-editor.org/rfc/rfc4180.html#section-3>
             'csv' => 'text/csv',
+            'htm' => 'text/html',
             'html' => 'text/html',
             // <https://www.rfc-editor.org/rfc/rfc9239.html#section-6.1>
             'js' => 'text/javascript',
@@ -170,6 +171,7 @@ class File extends Proxy {
             // <https://www.php.net/manual/en/install.unix.apache2.php>
             'php' => 'application/x-httpd-php',
             'phps' => 'application/x-httpd-php-source',
+            'pht' => 'application/x-httpd-php',
             'phtm' => 'application/x-httpd-php',
             'phtml' => 'application/x-httpd-php',
             // <https://www.iana.org/assignments/media-types/image/svg+xml>
@@ -191,8 +193,7 @@ class File extends Proxy {
             return 'text/plain'; // `application/x-empty`
         }
         if (function_exists('finfo_open')) {
-            static $c = [];
-            static $f;
+            static $c = [], $f;
             if (isset($c[$path])) {
                 return $c[$path];
             }

@@ -271,6 +271,10 @@ function b($value, array $range = [0, null]) {
     return $value;
 }
 
+function batch(...$lot) {
+    return Batch::from(...$lot);
+}
+
 function c(?string $value, $f = false, string $keep = "") {
     $s = strtr(preg_replace_callback('/([^\p{L}\p{M}\p{N}])([\p{L}\p{M}\p{N}])/u', static function ($m) use ($keep) {
         if (false !== strpos($keep, $m[1])) {
@@ -809,6 +813,10 @@ function hit(callable $task, array $lot = [], $that = null, $scope = 'static') {
     return tie($task, $that, $scope)(...$lot);
 }
 
+function hook(...$lot) {
+    return count($lot) < 2 ? Hook::get(...$lot) : (is_array($lot[1] ?? 0) ? Hook::hit(...$lot) : Hook::set(...$lot));
+}
+
 function i(?string $value, $lot = [], ?string $or = null) {
     if (null === $value) {
         return;
@@ -911,6 +919,12 @@ function k(string $folder, $x = null, $deep = 0, $keys = true, $query = [], $con
     }
 }
 
+function kick(?string $to = null, ?int $status = null) {
+    $to = Hook::hit('kick', [$to, $status]);
+    header('location: ' . ("" === $to ? '/' : ($to ?? '/')), true, $status ?? 301);
+    exit;
+}
+
 function l(?string $value) {
     return "" !== ($s = function_exists('mb_strtolower') ? mb_strtolower($value ?? "") : strtolower($value ?? "")) ? $s : null;
 }
@@ -939,6 +953,54 @@ function let(array &$from, string $key, string $join = '.') {
         return true;
     }
     return false;
+}
+
+function long(string $value) {
+    $base = ($link = lot('link'))->base;
+    // `long("")`
+    if ("" === $value) {
+        return $link->current;
+    }
+    // `long('/')`
+    if ('/' === $value) {
+        return $base;
+    }
+    // `long('//127.0.0.1')`
+    if (0 === strpos($value, '//')) {
+        return $link->scheme . $value;
+    }
+    if (
+        0 === strpos($value, 'blob:') ||
+        0 === strpos($value, 'data:') ||
+        0 === strpos($value, 'javascript:') ||
+        0 === strpos($value, 'mailto:') ||
+        false !== strpos($value, '://')
+    ) {
+        return $value;
+    }
+    // `long('./foo/bar')`
+    if ($value === '.' || 0 === strpos($value, './')) {
+        $value = substr($value, 1);
+    }
+    // `long('/foo/bar')`
+    if (0 === strpos($value, '/')) {
+        return $base . (strspn($value = substr($value, 1), '?&#') ? "" : '/') . $value;
+    }
+    $path = substr($v = $link->current, 0, strcspn($v, '?&#'));
+    // `long('foo/bar')`
+    if ($value && strcspn($value, '.?&#') && $path !== $base) {
+        $path = dirname($path);
+    }
+    // `long('../foo/bar')`
+    while (0 === strpos($value, '../') && $path !== $base) {
+        $path = dirname($path);
+        $value = substr($value, 3);
+    }
+    return strtr(rtrim($path . '/' . ltrim($value, '/'), '/'), [
+        '/#' => '#',
+        '/&' => '?',
+        '/?' => '?'
+    ]);
 }
 
 function &lot(...$lot) {
@@ -1217,7 +1279,7 @@ function q($value) {
             return 0;
         }
         if ($value instanceof Traversable) {
-            if ($r = method_exists($value, 'rewind')) {
+            if ($r = !($value instanceof Generator) && method_exists($value, 'rewind')) {
                 $value->rewind();
             }
             $v = iterator_count($value);
@@ -1379,6 +1441,18 @@ function shift(array &$value, $keys = false) {
     return array_shift($value);
 }
 
+function short(string $value) {
+    $base = ($link = lot('link'))->base;
+    if (0 === strpos($value, '//')) {
+        $value = $link->scheme . substr($value, 2);
+    }
+    // Ignore external link(s)
+    if (0 !== strpos($value . '/', $base . '/')) {
+        return $value;
+    }
+    return "" === ($value = substr($value, strlen($base))) ? '/' : (0 === strpos($value, '&') ? '?' . substr($value, 1) : $value);
+}
+
 function size(float $size, ?string $unit = null, int $fix = 2, int $base = 1000) {
     $x = match ($base) {
         1000 => ['B', 'KB', 'MB', 'GB', 'TB'],
@@ -1388,6 +1462,14 @@ function size(float $size, ?string $unit = null, int $fix = 2, int $base = 1000)
     $u = $unit ? array_search($unit, $x) : ($size > 0 ? floor(log($size, $base)) : 0);
     $v = round($size / pow($base, $u), $fix);
     return $v < 0 ? null : trim($v . ' ' . ($x[$u] ?? ""));
+}
+
+function state(...$lot) {
+    if (count($lot) < 2) {
+        $lot[] = true; // Force to array
+        return State::get(...$lot);
+    }
+    return State::set(...$lot);
 }
 
 function status(...$lot) {
@@ -1827,13 +1909,13 @@ d($folder = __DIR__ . D . 'kernel', static function ($object, $f) use ($folder) 
     if (is_file($file = dirname($folder) . D . 'plug' . D . $f . '.php')) {
         extract(lot(), EXTR_SKIP);
         require $file;
-        // Load `.\{x,y}\*\boot\plug\**.php`
-        foreach (glob(dirname($folder) . D . '{x,y}' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
-            if (!is_file(dirname($v, 3) . D . 'index.php')) {
-                continue; // Skip in-active extension(s) and layout(s)
-            }
-            require $v;
+    }
+    // Load `.\{x,y}\*\boot\plug\**.php`
+    foreach (glob(dirname($folder) . D . '{x,y}' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+        if (!is_file(dirname($v, 3) . D . 'index.php')) {
+            continue; // Skip in-active extension(s) and layout(s)
         }
+        require $v;
     }
 });
 
@@ -1929,10 +2011,10 @@ try {
             if (is_file($file = dirname($folder) . D . 'plug' . D . $f . '.php')) {
                 extract(lot(), EXTR_SKIP);
                 require $file;
-                foreach (glob(dirname($folder, 3) . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
-                    if ($file !== $v && is_file(dirname($v, 3) . D . 'index.php')) {
-                        require $v;
-                    }
+            }
+            foreach (glob(dirname($folder, 3) . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+                if ($file !== $v && is_file(dirname($v, 3) . D . 'index.php')) {
+                    require $v;
                 }
             }
         });
