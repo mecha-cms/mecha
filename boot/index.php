@@ -261,6 +261,31 @@ function apart(string $value, array $raw = [], array $void = []) {
     return $r;
 }
 
+function ask($key = true) {
+    if (null === ($h = lot('H')[0])) {
+        if (function_exists($f = 'apache_request_headers')) {
+            $h = e(array_change_key_case((array) $f(), CASE_LOWER));
+        }
+        foreach ($_SERVER as $k => $v) {
+            if (0 === strpos($k, 'HTTP_')) {
+                $h[strtolower(strtr(substr($k, 5), '_', '-'))] = e($v);
+            }
+        }
+        lot('H')[0] = $h;
+    }
+    if (is_array($key)) {
+        $r = [];
+        foreach ($key as $k => $v) {
+            is_int($k) ? ($r[$k = strtolower($v)] = $h[$k] ?? null) : ($r[$k = strtolower($k)] = $h[$k] ?? $v);
+        }
+        return $r;
+    }
+    if (is_string($key)) {
+        return $h[strtolower($key)] ?? null;
+    }
+    return $h;
+}
+
 function b($value, array $range = [0, null]) {
     if (isset($range[0]) && $value < $range[0]) {
         return $range[0];
@@ -573,8 +598,8 @@ function fetch(string $from, $lot = null, $data = "") {
         $link = $from;
         $type = 'GET';
     }
-    if (function_exists('curl_init')) {
-        $c = curl_init($link);
+    if (function_exists($f = 'curl_init')) {
+        $c = $f($link);
         if ('HEAD' === $type) {
             curl_setopt($c, CURLOPT_HEADER, true);
             curl_setopt($c, CURLOPT_NOBODY, true);
@@ -906,7 +931,7 @@ function kick(?string $to = null, ?int $status = null) {
 }
 
 function l(?string $value) {
-    return "" !== ($s = function_exists('mb_strtolower') ? mb_strtolower($value ?? "") : strtolower($value ?? "")) ? $s : null;
+    return "" !== ($s = function_exists($f = 'mb_strtolower') ? $f($value ?? "") : strtolower($value ?? "")) ? $s : null;
 }
 
 function last(array $value) {
@@ -1307,7 +1332,7 @@ function q($value) {
         return 1;
     }
     if (is_string($value)) {
-        return function_exists('mb_strlen') ? mb_strlen($value) : strlen($value);
+        return function_exists($f = 'mb_strlen') ? $f($value) : strlen($value);
     }
     return empty($value) ? 0 : 1;
 }
@@ -1355,6 +1380,38 @@ function r(?string $value, $from, $to = null, $strict = true) {
     }
     // `r('…', ['…', '…'], ['…', '…'])`
     return "" !== ($value = strtr($value, array_combine($from, patch($from, $to)))) ? $value : null;
+}
+
+function reply($key = true) {
+    if (null === ($h = lot('H')[1])) {
+        if (function_exists($f = 'apache_response_headers')) {
+            $h = e(array_change_key_case((array) $f(), CASE_LOWER));
+        }
+        foreach (headers_list() as $v) {
+            [$k, $v] = patch([null, null], explode(':', $v, 2));
+            if (is_string($v)) {
+                $v = e(trim($v));
+                if (isset($c[$k = strtolower($k)]) && $v !== $h[$k]) {
+                    $h[$k] = (array) $h[$k];
+                    $h[$k][] = $v;
+                    continue;
+                }
+                $h[$k] = $v;
+            }
+        }
+        lot('H')[1] = $h;
+    }
+    if (is_array($key)) {
+        $r = [];
+        foreach ($key as $k => $v) {
+            is_int($k) ? ($r[$k = strtolower($v)] = $h[$k] ?? null) : ($r[$k = strtolower($k)] = $h[$k] ?? $v);
+        }
+        return $r;
+    }
+    if (is_string($key)) {
+        return $h[strtolower($key)] ?? null;
+    }
+    return $h;
 }
 
 function s($value, array $lot = []) {
@@ -1489,44 +1546,21 @@ function state(...$lot) {
 
 function status(...$lot) {
     if (0 === count($lot)) {
-        $r = [http_response_code(), [], []];
-        foreach ($_SERVER as $k => $v) {
-            if (0 === strpos($k, 'HTTP_')) {
-                $r[1][strtolower(strtr(substr($k, 5), '_', '-'))] = e($v);
-            }
-        }
-        if (function_exists('apache_request_headers')) {
-            $r[1] = e(array_change_key_case((array) apache_request_headers(), CASE_LOWER));
-        }
-        if (function_exists('apache_response_headers')) {
-            $r[2] = e(array_change_key_case((array) apache_response_headers(), CASE_LOWER));
-        }
-        foreach (headers_list() as $v) {
-            $v = explode(':', $v, 2);
-            if (isset($v[1])) {
-                $vv = e(trim($v[1]));
-                if (isset($r[2][$k = strtolower($v[0])]) && $vv !== $r[2][$k]) {
-                    $r[2][$k] = (array) $r[2][$k];
-                    $r[2][$k][] = $vv;
-                    continue;
-                }
-                $r[2][$k] = $vv;
-            }
-        }
-        return $r;
+        return [http_response_code(), ask(), reply()];
     }
     $code = array_shift($lot);
-    $values = (array) array_shift($lot);
+    $headers = (array) array_shift($lot);
     // `status(['content-type' => 'text/plain'])`
     if (is_array($code)) {
-        $values = $code;
+        $headers = $code;
         $code = null;
     }
     // `status(200, ['content-type' => 'text/plain'])`
     if (is_int($code)) {
         http_response_code($code);
     }
-    foreach ($values as $k => $v) {
+    lot('H')[1] = null; // Clear cache
+    foreach ($headers as $k => $v) {
         if (false === $v || null === $v) {
             header_remove($k);
             continue;
@@ -1664,10 +1698,8 @@ function token($key = 0, $for = '+1 minute') {
 }
 
 function type(?string $type = null) {
-    if (!isset($type)) {
-        $t = status();
-        $type = $t[1]['content-type'] ?? $t[2]['content-type'] ?? null;
-        if (is_string($type)) {
+    if (null === $type) {
+        if (is_string($type = ask('content-type') ?? reply('content-type'))) {
             return trim(strstr($type . ';', ';', true));
         }
         return null;
@@ -1677,11 +1709,7 @@ function type(?string $type = null) {
 }
 
 function u(?string $value) {
-    return "" !== ($s = function_exists('mb_strtoupper') ? mb_strtoupper($value ?? "") : strtoupper($value ?? "")) ? $s : null;
-}
-
-function ua() {
-    return $_SERVER['HTTP_USER_AGENT'] ?? null;
+    return "" !== ($s = function_exists($f = 'mb_strtoupper') ? $f($value ?? "") : strtoupper($value ?? "")) ? $s : null;
 }
 
 function v(?string $value, string $c = "'", string $d = "-+*/=:()[]{}<>^$.?!|\\") {
@@ -1841,6 +1869,8 @@ lot('F', [
     'ý' => 'y', 'ÿ' => 'y',
     'þ' => 'th'
 ]);
+
+lot('H', [null, null]); // Header(s)
 
 // Map the request body to the `$_GET`, `$_POST`, and/or `$_REQUEST` variable(s) if it was sent as `application/json`
 // for easier processing. For request method(s) other than “GET” and “POST”, use the `$_REQUEST` variable.
