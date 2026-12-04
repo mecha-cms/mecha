@@ -1579,30 +1579,38 @@ function spew(string $path) {
     $i = 0;
     $limit = strlen($path);
     while ($i < $limit) {
-        $i += strcspn($path, '{', $i);
+        $i += strcspn($path, "\\{", $i);
         if ($i >= $limit) {
             break;
         }
+        if ("\\" === $path[$i]) {
+            $i += 2;
+            continue;
+        }
         $deep = $eat = 0;
         $r = [];
-        $start = ($next = $i) + 1;
-        while ($next < $limit) {
-            $next += strcspn($path, '{},', $next);
-            if ($next >= $limit) {
+        $start = ($j = $i) + 1;
+        while ($j < $limit) {
+            $j += strcspn($path, "\\{},", $j);
+            if ($j >= $limit) {
                 break;
             }
-            if ('{' === ($c = $path[$next])) {
+            if ("\\" === $path[$j]) {
+                $j += 2;
+                continue;
+            }
+            if ('{' === ($c = $path[$j])) {
                 ++$deep;
             } else if ('}' === $c) {
                 if (0 === --$deep) {
-                    $r[] = substr($path, $start, ($eat = $next) - $start);
+                    $r[] = substr($path, $start, ($eat = $j) - $start);
                     break;
                 }
             } else if (1 === $deep) {
-                $r[] = substr($path, $start, $next - $start);
-                $start = $next + 1;
+                $r[] = substr($path, $start, $j - $start);
+                $start = $j + 1;
             }
-            ++$next;
+            ++$j;
         }
         if (0 === $eat || $i + 1 === $eat) {
             ++$i;
