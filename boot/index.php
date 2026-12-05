@@ -968,7 +968,7 @@ function like(string $path, string $pattern) {
     }
     $pat = trim($pat, D);
     $path = trim(strtr($path, '/', D), D);
-    if ($pat === $path || "" !== $path && ('*' === $pat || false === strpos($path, D) || '**' === $pat)) {
+    if ($pat === $path || "" !== $path && ('*' === $pat && false === strpos($path, D) || '**' === $pat)) {
         return true;
     }
     // Add `{…}` support to `fnmatch()`
@@ -978,7 +978,6 @@ function like(string $path, string $pattern) {
                 return true;
             }
         }
-        return false;
     }
     if (false === strpos($pat, '**')) {
         return fnmatch($pat, $path, FNM_PATHNAME);
