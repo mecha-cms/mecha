@@ -960,6 +960,53 @@ function let(array &$from, string $key, string $join = '.') {
     return false;
 }
 
+function like(string $path, string $pattern) {
+    if (D !== (($pat = strtr($pattern, '/', D))[0] ?? 0)) {
+        if (like($path, D . '**' . D . $pat)) {
+            return true;
+        }
+    }
+    $pat = trim($pat, D);
+    $path = trim(strtr($path, '/', D), D);
+    if ($pat === $path || "" !== $path && ('*' === $pat || false === strpos($path, D) || '**' === $pat)) {
+        return true;
+    }
+    // Add `{…}` support to `fnmatch()`
+    if (false !== strpos($pat, '{')) {
+        foreach (spew($pat) as $p) {
+            if (like($path, $p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    if (false === strpos($pat, '**')) {
+        return fnmatch($pat, $path, FNM_PATHNAME);
+    }
+    // Add `**` support to `fnmatch()`
+    $a = explode(D, $pat);
+    $b = explode(D, $path);
+    $c = [];
+    $d = static function ($i, $j) use ($a, $b, &$c, &$d) {
+        if (isset($c[$key = $i . D . $j])) {
+            return $c[$key];
+        }
+        if (!isset($a[$i])) {
+            return ($c[$key] = !isset($b[$j]));
+        }
+        if ('**' === $a[$i]) {
+            for ($k = $j + 1; isset($b[$k - 1]); ++$k) {
+                if ($d($i + 1, $k)) {
+                    return ($c[$key] = true);
+                }
+            }
+            return ($c[$key] = false);
+        }
+        return ($c[$key] = isset($b[$j]) && fnmatch($a[$i], $b[$j]) && $d($i + 1, $j + 1));
+    };
+    return $d(0, 0);
+}
+
 function long(string $value) {
     $base = ($link = lot('link'))->base;
     // `long("")`
@@ -1265,6 +1312,64 @@ function path(?string $value) {
         $value = PATH . $value;
     }
     return stream_resolve_include_path(rtrim($value, D)) ?: null;
+}
+
+function pattern(string $glob) {
+    $b = $i = 0;
+    $limit = strlen($glob);
+    $s = "";
+    while ($i < $limit) {
+        $s .= preg_quote(substr($glob, $i, $eat = strcspn($glob, "\\*,?[{}", $i)), '#');
+        $i += $eat;
+        if ($i >= $limit) {
+            break;
+        }
+        if ("\\" === ($c = $glob[$i++])) {
+            $s .= $i < $limit ? preg_quote($glob[$i++], '#') : "\\\\";
+            continue;
+        }
+        if ('*' === $c) {
+            if ('*' === ($glob[$i] ?? 0)) {
+                $s .= '(.*?)';
+                ++$i;
+                continue;
+            }
+            $s .= '([^/]*)';
+            continue;
+        }
+        if (',' === $c) {
+            $s .= $b ? '|' : $c;
+            continue;
+        }
+        if ('?' === $c) {
+            $s .= '([^/])';
+            continue;
+        }
+        if ('[' === $c) {
+            if (false === ($eat = strpos($glob, ']', $i))) {
+                $s .= preg_quote(substr($glob, $i - 1), '#');
+                break;
+            }
+            $o = substr($glob, $i, $eat - $i);
+            if ('!' === ($o[0] ?? 0)) {
+                $o[0] = '^';
+            }
+            $s .= '([' . $o . '])';
+            $i = $eat + 1;
+            continue;
+        }
+        if ('{' === $c) {
+            $s .= '((?>';
+            ++$b;
+            continue;
+        }
+        if ('}' === $c) {
+            $s .= '))';
+            --$b;
+            continue;
+        }
+    }
+    return '#^' . strtr($s, ['])([' => '][']) . '$#s';
 }
 
 function pin(callable $task, $that = null, $scope = 'static') {
