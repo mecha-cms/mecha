@@ -528,7 +528,7 @@ function exist($path, $type = null) {
             continue;
         }
         foreach (spew($v) as $vv) {
-            foreach (glob($vv, GLOB_NOSORT) ?: [] as $r) {
+            foreach (glob($vv, GLOB_NOESCAPE | GLOB_NOSORT) ?: [] as $r) {
                 $r = path($r);
                 if ($r && (!$test || $test($r))) {
                     return ($c[$test][$v] = $r);
@@ -960,30 +960,30 @@ function let(array &$from, string $key, string $join = '.') {
     return false;
 }
 
-function like(string $path, string $pattern) {
-    if (D !== (($pat = strtr($pattern, '/', D))[0] ?? 0)) {
-        if (like($path, D . '**' . D . $pat)) {
+function like(string $path, string $glob) {
+    if (D !== (($glob = strtr($glob, '/', D))[0] ?? 0)) {
+        if (like($path, D . '**' . D . $glob)) {
             return true;
         }
     }
-    $pat = trim($pat, D);
+    $glob = trim($glob, D);
     $path = trim(strtr($path, '/', D), D);
-    if ($pat === $path || "" !== $path && ('*' === $pat && false === strpos($path, D) || '**' === $pat)) {
+    if ($glob === $path || "" !== $path && ('*' === $glob && false === strpos($path, D) || '**' === $glob)) {
         return true;
     }
     // Add `{…}` support to `fnmatch()`
-    if (false !== strpos($pat, '{')) {
-        foreach (spew($pat) as $p) {
-            if (like($path, $p)) {
+    if (false !== strpos($glob, '{')) {
+        foreach (spew($glob) as $g) {
+            if (like($path, $g)) {
                 return true;
             }
         }
     }
-    if (false === strpos($pat, '**')) {
-        return fnmatch($pat, $path, FNM_PATHNAME);
+    if (false === strpos($glob, '**')) {
+        return fnmatch($glob, $path, FNM_NOESCAPE | FNM_PATHNAME);
     }
     // Add `**` support to `fnmatch()`
-    $a = explode(D, $pat);
+    $a = explode(D, $glob);
     $b = explode(D, $path);
     $c = [];
     $d = static function ($i, $j) use ($a, $b, &$c, &$d) {
@@ -1001,7 +1001,7 @@ function like(string $path, string $pattern) {
             }
             return ($c[$key] = false);
         }
-        return ($c[$key] = isset($b[$j]) && fnmatch($a[$i], $b[$j]) && $d($i + 1, $j + 1));
+        return ($c[$key] = isset($b[$j]) && fnmatch($a[$i], $b[$j], FNM_NOESCAPE) && $d($i + 1, $j + 1));
     };
     return $d(0, 0);
 }
@@ -1683,25 +1683,17 @@ function spew(string $path) {
     $i = 0;
     $limit = strlen($path);
     while ($i < $limit) {
-        $i += strcspn($path, "\\{", $i);
+        $i += strcspn($path, '{', $i);
         if ($i >= $limit) {
             break;
-        }
-        if ("\\" === $path[$i]) {
-            $i += 2;
-            continue;
         }
         $deep = $eat = 0;
         $r = [];
         $start = ($j = $i) + 1;
         while ($j < $limit) {
-            $j += strcspn($path, "\\{},", $j);
+            $j += strcspn($path, '{},', $j);
             if ($j >= $limit) {
                 break;
-            }
-            if ("\\" === $path[$j]) {
-                $j += 2;
-                continue;
             }
             if ('{' === ($c = $path[$j])) {
                 ++$deep;
@@ -2058,8 +2050,8 @@ d($folder = __DIR__ . D . 'kernel', static function ($object, $f) use ($folder) 
         extract(lot(), EXTR_SKIP);
         require $file;
     }
-    // Load `.\{x,y}\*\boot\plug\**.php`
-    foreach (glob(dirname($folder) . D . '{x,y}' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+    // Load `.\[xy]\*\boot\plug\**.php`
+    foreach (glob(dirname($folder) . D . '[xy]' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
         if (!is_file(dirname($v, 3) . D . 'index.php')) {
             continue; // Skip in-active extension(s) and layout(s)
         }
@@ -2124,8 +2116,8 @@ lot('link', $link = new Link($scheme . '://' . $host . $path . $query . $hash));
 
 try {
     $eat = strlen(__DIR__ . D);
-    // Load `.\{x,y}\*\boot\index.php`
-    foreach (glob(__DIR__ . D . '{x,y}' . D . '*' . D . 'boot' . D . 'index.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+    // Load `.\[xy]\*\boot\index.php`
+    foreach (glob(__DIR__ . D . '[xy]' . D . '*' . D . 'boot' . D . 'index.php', GLOB_BRACE | GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
         [$n, $name] = explode(D, substr($v, $eat), 3);
         if (empty(lot(strtoupper($n))[0][$name]) && is_file(dirname($v, 2) . D . 'index.php')) {
             (static function ($v) {
@@ -2135,8 +2127,8 @@ try {
         }
     }
     $uses = [];
-    // Load `.\{x,y}\*\index.php`
-    foreach (glob(__DIR__ . D . '{x,y}' . D . '*' . D . 'index.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+    // Load `.\[xy]\*\index.php`
+    foreach (glob(__DIR__ . D . '[xy]' . D . '*' . D . 'index.php', GLOB_BRACE | GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
         [$n, $name] = explode(D, substr($v, $eat), 3);
         if (empty(lot(strtoupper($n))[0][$name])) {
             $uses[$v] = content(dirname($v) . D . '.stack') ?? $n . '.' . $name;
@@ -2160,7 +2152,7 @@ try {
                 extract(lot(), EXTR_SKIP);
                 require $file;
             }
-            foreach (glob(dirname($folder, 3) . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOSORT) as $v) {
+            foreach (glob(dirname($folder, 3) . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
                 if ($file !== $v && is_file(dirname($v, 3) . D . 'index.php')) {
                     require $v;
                 }
