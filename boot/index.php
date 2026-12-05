@@ -1163,9 +1163,9 @@ function move(string $path, string $to, ?string $as = null) {
 
 function n(?string $value, $tab = '    ', string $c = ' ') {
     if ("" === ($s = $value ?? "")) {
-        return $s;
+        return null;
     }
-    $s = strtr($s ?? "", ["\xef\xbb\xbf" => "", "\r\n" => "\n", "\r" => "\n"]);
+    $s = strtr($s, ["\xef\xbb\xbf" => "", "\r\n" => "\n", "\r" => "\n"]);
     if (is_int($tab) && $tab > 0) {
         $s = explode("\n", $s);
         foreach ($s as &$ss) {
@@ -1288,20 +1288,20 @@ function patch(array $value, ...$values) {
             $deep = array_pop($values);
         }
     }
-    foreach ($values as $v) {
-        if (0 === $deep || false === $deep) {
-            $value = array_replace($value, $v);
-        } else if (true === $deep) {
-            $value = array_replace_recursive($value, $v);
-        } else {
-            $patch = static function ($a, $b, $d) use (&$patch) {
-                foreach ($b as $k => $v) {
-                    $a[$k] = $d > 0 && is_array($v) && is_array($a[$k] ?? 0) ? $patch($a[$k], $v, $d - 1) : $v;
-                }
-                return $a;
-            };
-            $value = $patch($value, $v, $deep);
+    if (0 === $deep || false === $deep) {
+        return array_replace($value, ...$values);
+    }
+    if (true === $deep) {
+        return array_replace_recursive($value, ...$values);
+    }
+    $patch = static function ($a, $b, $c, $d) {
+        foreach ($b as $k => $v) {
+            $a[$k] = $d > 0 && is_array($v) && is_array($a[$k] ?? 0) ? $c($a[$k], $v, $d - 1) : $v;
         }
+        return $a;
+    };
+    foreach ($values as $v) {
+        $value = $patch($value, $v, $patch, $deep);
     }
     return $value;
 }
