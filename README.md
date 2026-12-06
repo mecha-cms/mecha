@@ -91,7 +91,7 @@ composer require mecha-cms/x.panel
 
 ~~~ .sh
 cd /srv/http
-git clone https://github.com/mecha-cms/mecha.git --depth 1 .
+git clone --depth 1 https://github.com/mecha-cms/mecha.git .
 git submodule update --init --recursive
 ~~~
 
@@ -99,9 +99,9 @@ You may want to install our [Panel][mecha-cms/x.panel] extension as well. Here, 
 [User][mecha-cms/x.user] extension is required to be installed:
 
 ~~~ .sh
-git submodule add https://github.com/mecha-cms/x.alert.git --depth 1 lot/x/alert
-git submodule add https://github.com/mecha-cms/x.user.git --depth 1 lot/x/user
-git submodule add https://github.com/mecha-cms/x.panel.git --depth 1 lot/x/panel
+git submodule add --depth 1 https://github.com/mecha-cms/x.alert.git boot/x/alert
+git submodule add --depth 1 https://github.com/mecha-cms/x.user.git boot/x/user
+git submodule add --depth 1 https://github.com/mecha-cms/x.panel.git boot/x/panel
 ~~~
 
 ### Web Browser
@@ -154,7 +154,7 @@ serve to provide a clean and efficient project file download feature which is ob
  [mecha-cms/x.sitemap]: https://github.com/mecha-cms/x.sitemap 'Sitemap Extension'
  [mecha-cms/x.user]: https://github.com/mecha-cms/x.user 'User Extension'
  [mecha-cms/y.log]: https://github.com/mecha-cms/y.log 'Log Layout'
- [php/dom]: http://php.net/manual/en/book.dom.php 'PHP Extension `dom`'
- [php/json]: http://php.net/manual/en/book.json.php 'PHP Extension `json`'
- [php/mbstring]: http://php.net/manual/en/book.mbstring.php 'PHP Extension `mbstring`'
+ [php/dom]: https://www.php.net/book.dom 'PHP Extension `dom`'
+ [php/json]: https://www.php.net/book.json 'PHP Extension `json`'
+ [php/mbstring]: https://www.php.net/book.mbstring 'PHP Extension `mbstring`'
  [taufik-nurrohman/arch]: https://github.com/taufik-nurrohman/arch 'My Minimalist Desk Setup'
