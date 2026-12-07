@@ -523,7 +523,7 @@ function exist($path, $type = null) {
             $c[$test][$v] = false;
             continue;
         }
-        if (strcspn($v, '*?[]{}') === strlen($v)) {
+        if (strcspn($v, '*?[{') === strlen($v)) {
             $c[$test][$v] = false;
             continue;
         }
@@ -1314,34 +1314,32 @@ function path(?string $value) {
 }
 
 function pattern(string $glob) {
-    $b = $i = 0;
+    $deep = $i = 0;
     $limit = strlen($glob);
     $s = "";
     while ($i < $limit) {
-        $s .= preg_quote(substr($glob, $i, $eat = strcspn($glob, "\\*,?[{}", $i)), '#');
+        $s .= preg_quote(substr($glob, $i, $eat = strcspn($glob, '*,?[{}', $i)), '#');
         $i += $eat;
         if ($i >= $limit) {
             break;
         }
-        if ("\\" === ($c = $glob[$i++])) {
-            $s .= $i < $limit ? preg_quote($glob[$i++], '#') : "\\\\";
-            continue;
-        }
+        $c = $glob[$i++];
+        $d = $deep > 0;
         if ('*' === $c) {
             if ('*' === ($glob[$i] ?? 0)) {
-                $s .= '(.*?)';
+                $s .= ($d ? "" : '(') . '.+?' . ($d ? "" : ')');
                 ++$i;
                 continue;
             }
-            $s .= '([^/]*)';
+            $s .= ($d ? "" : '(') . '[^/]*' . ($d ? "" : ')');
             continue;
         }
         if (',' === $c) {
-            $s .= $b ? '|' : $c;
+            $s .= $d ? '|' : $c;
             continue;
         }
         if ('?' === $c) {
-            $s .= '([^/])';
+            $s .= ($d ? "" : '(') . '[^/]' . ($d ? "" : ')');
             continue;
         }
         if ('[' === $c) {
@@ -1353,22 +1351,22 @@ function pattern(string $glob) {
             if ('!' === ($o[0] ?? 0)) {
                 $o[0] = '^';
             }
-            $s .= '([' . $o . '])';
+            $s .= ($d ? "" : '(') . '[' . $o . ']' . ($d ? "" : ')');
             $i = $eat + 1;
             continue;
         }
         if ('{' === $c) {
-            $s .= '((?>';
-            ++$b;
+            $s .= '(' . ($d ? '?:' : "");
+            ++$deep;
             continue;
         }
         if ('}' === $c) {
-            $s .= '))';
-            --$b;
+            $s .= ')';
+            --$deep;
             continue;
         }
     }
-    return '#^' . strtr($s, ['])([' => '][']) . '$#s';
+    return '#^' . $s . '$#s';
 }
 
 function pin(callable $task, $that = null, $scope = 'static') {
@@ -2143,11 +2141,11 @@ try {
     }
     natsort($uses);
     $uses = array_keys($uses);
-    // Watch `.\{x,y}\*\boot\kernel\**.php`
+    // Watch `.\[xy]\*\boot\kernel\**.php`
     foreach ($uses as $use) {
         [$n, $name] = explode(D, substr($use, $eat), 3);
         d($folder = dirname($use) . D . 'boot' . D . 'kernel', static function ($object, $f) use ($folder) {
-            // Load `.\{x,y}\*\boot\plug\**.php`
+            // Load `.\[xy]\*\boot\plug\**.php`
             if (is_file($file = dirname($folder) . D . 'plug' . D . $f . '.php')) {
                 extract(lot(), EXTR_SKIP);
                 require $file;
