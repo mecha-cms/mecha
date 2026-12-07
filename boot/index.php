@@ -2049,7 +2049,7 @@ d($folder = __DIR__ . D . 'kernel', static function ($object, $f) use ($folder) 
         require $file;
     }
     // Load `.\[xy]\*\boot\plug\**.php`
-    foreach (glob(dirname($folder) . D . '[xy]' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
+    foreach (glob(dirname($folder) . D . '[xy]' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
         if (!is_file(dirname($v, 3) . D . 'index.php')) {
             continue; // Skip in-active extension(s) and layout(s)
         }
@@ -2115,7 +2115,7 @@ lot('link', $link = new Link($scheme . '://' . $host . $path . $query . $hash));
 try {
     $eat = strlen(__DIR__ . D);
     // Load `.\[xy]\*\boot\index.php`
-    foreach (glob(__DIR__ . D . '[xy]' . D . '*' . D . 'boot' . D . 'index.php', GLOB_BRACE | GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
+    foreach (glob(__DIR__ . D . '[xy]' . D . '*' . D . 'boot' . D . 'index.php', GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
         [$n, $name] = explode(D, substr($v, $eat), 3);
         if (empty(lot(strtoupper($n))[0][$name]) && is_file(dirname($v, 2) . D . 'index.php')) {
             (static function ($v) {
@@ -2126,7 +2126,7 @@ try {
     }
     $uses = [];
     // Load `.\[xy]\*\index.php`
-    foreach (glob(__DIR__ . D . '[xy]' . D . '*' . D . 'index.php', GLOB_BRACE | GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
+    foreach (glob(__DIR__ . D . '[xy]' . D . '*' . D . 'index.php', GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
         [$n, $name] = explode(D, substr($v, $eat), 3);
         if (empty(lot(strtoupper($n))[0][$name])) {
             $uses[$v] = content(dirname($v) . D . '.stack') ?? $n . '.' . $name;
@@ -2150,7 +2150,7 @@ try {
                 extract(lot(), EXTR_SKIP);
                 require $file;
             }
-            foreach (glob(dirname($folder, 3) . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_BRACE | GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
+            foreach (glob(dirname($folder, 3) . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
                 if ($file !== $v && is_file(dirname($v, 3) . D . 'index.php')) {
                     require $v;
                 }

@@ -34,7 +34,7 @@ class Time extends Proxy {
             }
         }
         if (defined($v = 'DATE_' . strtoupper($key))) {
-            return $this->format(constant($v));
+            return $this->f(constant($v));
         }
         return parent::__call($key);
     }
@@ -48,17 +48,29 @@ class Time extends Proxy {
     }
 
     public function date() {
-        return $this->format('d');
+        return $this->f('d');
     }
 
     public function day($type = null) {
         if (is_array($type)) {
-            return $type[$day = $this->format('l')] ?? $day;
+            return $type[$day = $this->f('l')] ?? $day;
         }
         if (is_string($type)) {
             return $this->i('%A'); // The day name, translated
         }
-        return str_pad($this->format('w'), 2, '0', STR_PAD_LEFT);
+        return str_pad($this->f('w'), 2, '0', STR_PAD_LEFT);
+    }
+
+    public function f(string $format = 'Y-m-d H:i:s') {
+        return date($format, strtotime($this->value)); // Generic PHP date formatter
+    }
+
+    public function format(string $format = 'Y-m-d H:i:s') {
+        return $this->f($format);
+    }
+
+    public function hour($type = null) {
+        return $this->f(12 === $type ? 'h' : 'H');
     }
 
     public function i(string $pattern = '%Y-%m-%d %T') {
@@ -124,26 +136,18 @@ class Time extends Proxy {
         return $r;
     }
 
-    public function format(string $format = 'Y-m-d H:i:s') {
-        return date($format, strtotime($this->value)); // Generic PHP date formatter
-    }
-
-    public function hour($type = null) {
-        return $this->format(12 === $type ? 'h' : 'H');
-    }
-
     public function minute() {
-        return $this->format('i');
+        return $this->f('i');
     }
 
     public function month($type = null) {
         if (is_array($type)) {
-            return $type[$month = $this->format('F')] ?? $month;
+            return $type[$month = $this->f('F')] ?? $month;
         }
         if (is_string($type)) {
             return $this->i('%B'); // The month name, translated
         }
-        return $this->format('m');
+        return $this->f('m');
     }
 
     // Convert date to file name
@@ -152,7 +156,7 @@ class Time extends Proxy {
     }
 
     public function second() {
-        return $this->format('s');
+        return $this->f('s');
     }
 
     public function to(?string $zone = null, ?string $offset = null) {
@@ -167,7 +171,7 @@ class Time extends Proxy {
     }
 
     public function year() {
-        return $this->format('Y');
+        return $this->f('Y');
     }
 
     public static function from(...$lot) {
