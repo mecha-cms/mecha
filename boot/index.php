@@ -69,195 +69,127 @@ function any(array $value, $valid = null, $that = null, $scope = 'static') {
 }
 
 function apart(string $value, array $raw = [], array $void = []) {
-    $r = [];
-    $s = "";
     if ("" === $value) {
-        return $r;
+        return [];
     }
-    $c1 = " \n\r\t";
-    $c2 = '0123456789';
-    $c3 = 'abcdef';
-    $c4 = 'ABCDEF';
-    $c5 = $c3 . 'ghijklmnopqrstuvwxyz';
-    $c6 = $c4 . 'GHIJKLMNOPQRSTUVWXYZ';
-    $c7 = $c1 . '>';
+    if (strcspn($value, '&<') === ($limit = strlen($value))) {
+        return [[$value, 0]];
+    }
     $i = 0;
-    $limit = strlen($value);
+    $r = [];
     $raw = $raw ? array_flip($raw) : [];
     $void = $void ? array_flip($void) : [];
     while ($i < $limit) {
         $c = $value[$i];
-        $next = $i + 1 < $limit ? $value[$i + 1] : "\0";
         // <https://www.w3.org/TR/xml#sec-references>
-        if ('&' === $c && false === strpos($c1, $next)) {
-            $n = $i + 1;
-            if ($n < $limit && '#' === $value[$n]) {
-                ++$n;
-                if ($n < $limit && ('X' === $value[$n] || 'x' === $value[$n])) {
-                    $m = strspn($value, $c2 . $c3 . $c4, $n += 1);
-                } else {
-                    $m = strspn($value, $c2, $n);
-                }
-                if ($m && $n + $m < $limit && ';' === $value[$n + $m]) {
-                    "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                    $r[] = [substr($value, $i, $n + $m - $i + 1), -1];
-                    $i = $n + $m + 1;
+        if ('&' === $c && false !== ($n = strpos($value, ';', $i))) {
+            $r[] = [substr($value, $i, $n -= $i - 1), -1];
+            $i += $n;
+            continue;
+        }
+        if ('<' === $c) {
+            $c = $value[$i + 1] ?? 0;
+            if ('!' === $c) {
+                // <https://www.w3.org/TR/xml#sec-comments>
+                if (0 === substr_compare($value, '--', $i + 2, 2) && false !== ($n = strpos($value, '-->', $i))) {
+                    $r[] = [substr($value, $i, $n -= $i - 3), 1];
+                    $i += $n;
                     continue;
                 }
-            } else {
-                if ($m = strspn($value, $c5 . $c6, $n)) {
-                    $n += $m;
-                    $n += strspn($value, $c2 . $c5 . $c6, $n);
-                    if ($n < $limit && ';' === $value[$n]) {
-                        "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                        $r[] = [substr($value, $i, $n - $i + 1), -1];
-                        $i = $n + 1;
-                        continue;
-                    }
-                }
-            }
-        }
-        if ('<' === $c && false === strpos($c7, $next)) {
-            if ('!' === $next) {
-                // <https://www.w3.org/TR/xml#sec-comments>
-                if (0 === substr_compare($value, '<!--', $i, 4)) {
-                    if (false !== ($z = strpos($value, '-->', $i + 4))) {
-                        "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                        $r[] = [substr($value, $i, $z - $i + 3), 1];
-                        $i = $z + 3;
-                        continue;
-                    }
-                }
                 // <https://www.w3.org/TR/xml#sec-cdata-sect>
-                if (0 === substr_compare($value, '<![CDATA[', $i, 9)) {
-                    if (false !== ($n = strpos($value, ']]>', $i + 9))) {
-                        "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                        $r[] = [substr($value, $i, $n - $i + 3), 1];
-                        $i = $n + 3;
-                        continue;
-                    }
+                if (0 === substr_compare($value, '[CDATA[', $i + 2, 7) && false !== ($n = strpos($value, ']]>', $i))) {
+                    $r[] = [substr($value, $i, $n -= $i - 3), 1];
+                    $i += $n;
+                    continue;
                 }
                 // <https://www.w3.org/TR/xml#sec-entexpand>
                 // <https://www.w3.org/TR/xml#vc-roottype>
-                $n = $i + 2;
-                if ($n >= $limit || false !== strpos($c7, $value[$n])) {
-                    $s .= '<';
-                    ++$i;
-                    continue;
-                }
-                $deep = $q = 0;
-                $n = $i + 2;
-                while ($n < $limit) {
-                    $v = $value[$n];
-                    if ($q) {
-                        $q === $v && ($q = 0);
-                    } else {
-                        if ("'" === $v || '"' === $v) {
-                            $q = $v;
-                        } else if ('[' === $v) {
-                            ++$deep;
-                        } else if (']' === $v && $deep > 0) {
-                            --$deep;
-                        } else if ('>' === $v && 0 === $deep) {
-                            break;
-                        }
+                $d = 0;
+                $n = 2;
+                while ($i + $n < $limit) {
+                    $c = $value[$i + $n++];
+                    if ("'" === $c || '"' === $c) {
+                        $n += strcspn($value, $c, $i + $n) + 1;
+                        continue;
                     }
-                    ++$n;
-                }
-                if ($n < $limit) {
-                    "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                    $r[] = [substr($value, $i, $n - $i + 1), 1];
-                    $i = $n + 1;
-                    continue;
-                }
-            }
-            // <https://www.w3.org/TR/xml#sec-pi>
-            if ('?' === $next) {
-                $n = $i + 2;
-                $q = 0;
-                while ($n < $limit) {
-                    $v = $value[$n];
-                    if ($q) {
-                        $q === $v && ($q = 0);
-                    } else {
-                        if ("'" === $v || '"' === $v) {
-                            $q = $v;
-                        } else if ('?' === $v && $n + 1 < $limit && '>' === $value[$n + 1]) {
-                            break;
-                        }
-                    }
-                    ++$n;
-                }
-                if ($n < $limit) {
-                    "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                    $r[] = [substr($value, $i, $n - $i + 2), 1];
-                    $i = $n + 2;
-                    continue;
-                }
-            }
-            // <https://www.w3.org/TR/xml#sec-starttags>
-            $n = $i + 1;
-            $q = 0;
-            while ($n < $limit) {
-                $v = $value[$n];
-                if ($q) {
-                    $q === $v && ($q = 0);
-                } else {
-                    if ("'" === $v || '"' === $v) {
-                        $q = $v;
-                    } else if ('>' === $v) {
+                    if ('[' === $c) {
+                        ++$d;
+                    } else if (']' === $c && $d) {
+                        --$d;
+                    } else if ('>' === $c && !$d) {
                         break;
                     }
                 }
-                ++$n;
-            }
-            $start = $n - $i + 1;
-            if ($n < $limit) {
-                $z = $i + 1;
-                $z += strspn($value, $c1, $z, $n - $z);
-                $m = strlen($name = substr($value, $z, min(strcspn($value, $c1 . '/>', $z), $n - $z)));
-                if (isset($raw[$name])) {
-                    $n += 1;
-                    while (1) {
-                        // Raw HTML is left open for some reason until the end of the stream
-                        if ("" !== $name && false === ($z = strpos($value, '</' . $name, $n))) {
-                            "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                            $r[] = [substr($value, $i), 1, $start, null];
-                            return $r;
-                        }
-                        $y = $z + 2 + $m;
-                        $y += strspn($value, $c1, $y);
-                        if ($y < $limit && '>' === $value[$y]) {
-                            "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                            $r[] = [substr($value, $i, $y - $i + 1), 1, $start, -($y - $z + 1)];
-                            $i = $y + 1;
-                            continue 2;
-                        }
-                        $n = max($y, $z + 1);
-                    }
-                }
-                "" !== $s && ($r[] = [$s, 0]) && ($s = "");
-                $x = $n - 1;
-                while ($x > $i && false !== strpos($c1, $value[$x])) --$x;
-                $v = [substr($value, $i, $start), 2, $start];
-                // <https://www.w3.org/TR/2011/WD-html-markup-20110113/syntax.html#void-elements>
-                if (isset($void[$name])) {
-                    $v[1] = 1;
-                    $v[3] = false;
-                // <https://www.w3.org/TR/xml#d0e2480>
-                } else if ($x > $i && '/' === $value[$x]) {
-                    $v[1] = 1;
-                    $v[3] = true;
-                }
-                $r[] = $v;
-                $i = $n + 1;
+                $r[] = [substr($value, $i, $n), 1];
+                $i += $n;
                 continue;
             }
+            // <https://www.w3.org/TR/xml#sec-pi>
+            if ('?' === $c) {
+                $n = 2;
+                while ($i + $n < $limit) {
+                    $c = $value[$i + $n++];
+                    if ("'" === $c || '"' === $c) {
+                        $n += strcspn($value, $c, $i + $n) + 1;
+                        continue;
+                    }
+                    if ('?' === $c && '>' === ($value[$i + $n] ?? 0)) {
+                        ++$n;
+                        break;
+                    }
+                }
+                $r[] = [substr($value, $i, $n), 1];
+                $i += $n;
+                continue;
+            }
+            // <https://www.w3.org/TR/xml#sec-starttags>
+            $n = 1;
+            while ($i + $n < $limit) {
+                $c = $value[$i + $n++];
+                if ("'" === $c || '"' === $c) {
+                    $n += strcspn($value, $c, $i + $n) + 1;
+                    continue;
+                }
+                if ('>' === $c) {
+                    break;
+                }
+            }
+            $v = [substr($value, $i, $n), 2, $n];
+            // <https://www.w3.org/TR/xml#d0e2480>
+            if ('/' === ($value[$i + $n - 1] ?? 0)) {
+                $v[1] = 1;
+                $v[3] = true;
+            } else {
+                if (isset($raw[$k = substr($value, $i + 1, strcspn($value, " \n\r\t>", $i + 1))])) {
+                    $eat = $i + $n;
+                    while (false !== ($e = strpos($value, '</' . $k, $eat))) {
+                        $eat = $e + strlen($k) + 2;
+                        $eat += strspn($value, " \n\r\t", $eat);
+                        if ('>' === ($value[$eat] ?? 0)) {
+                            $r[] = [substr($value, $i, ++$eat - $i), 1, $n, $e - ($i = $eat)];
+                            continue 2;
+                        }
+                        if (false === ($e = strpos($value, '>', $eat))) {
+                            break;
+                        }
+                        ++$e;
+                    }
+                // <https://www.w3.org/TR/2011/WD-html-markup-20110113/syntax.html#void-elements>
+                } else if (isset($void[$k])) {
+                    $v[1] = 1;
+                }
+            }
+            $r[] = $v;
+            $i += $n;
+            continue;
         }
-        $s .= $c;
-        ++$i;
+        if ($n = strcspn($value, '&<', $i)) {
+            $r[] = [substr($value, $i, $n), 0];
+            $i += $n;
+            continue;
+        }
+        $r[] = [substr($value, $i = $limit), 0];
     }
-    "" !== $s && ($r[] = [$s, 0]) && ($s = "");
     return $r;
 }
 
