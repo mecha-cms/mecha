@@ -174,8 +174,11 @@ function apart(string $value, array $raw = [], array $void = []) {
                         }
                         ++$e;
                     }
+                    $r[] = [substr($value, $i), 1, $n, null];
+                    break;
+                }
                 // <https://www.w3.org/TR/2011/WD-html-markup-20110113/syntax.html#void-elements>
-                } else if (isset($void[$k])) {
+                if (isset($void[$k])) {
                     $v[1] = 1;
                 }
             }
@@ -188,7 +191,8 @@ function apart(string $value, array $raw = [], array $void = []) {
             $i += $n;
             continue;
         }
-        $r[] = [substr($value, $i = $limit), 0];
+        $r[] = [substr($value, $i), 0];
+        break;
     }
     return $r;
 }
