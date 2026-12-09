@@ -41,13 +41,7 @@ function all(array $value, $valid = null, $that = null, $scope = 'static') {
             return $v === $valid;
         };
     }
-    $p = pin($valid, $that, $scope);
-    foreach ($value as $k => $v) {
-        if (!$p($v, $k)) {
-            return false;
-        }
-    }
-    return true;
+    return array_all($value, pin($valid, $that, $scope));
 }
 
 function any(array $value, $valid = null, $that = null, $scope = 'static') {
@@ -59,13 +53,7 @@ function any(array $value, $valid = null, $that = null, $scope = 'static') {
             return $v === $valid;
         };
     }
-    $p = pin($valid, $that, $scope);
-    foreach ($value as $k => $v) {
-        if ($p($v, $k)) {
-            return true;
-        }
-    }
-    return false;
+    return array_any($value, pin($valid, $that, $scope));
 }
 
 function apart(string $value, array $raw = [], array $void = []) {
@@ -660,23 +648,11 @@ function fetch(string $from, $lot = null, $data = "") {
 }
 
 function find(array $value, callable $valid, $that = null, $scope = 'static') {
-    if (!$value) {
-        return null;
-    }
-    $p = pin($valid, $that, $scope);
-    foreach ($value as $k => $v) {
-        if ($p($v, $k)) {
-            return $v;
-        }
-    }
-    return null;
+    return array_find($value, pin($valid, $that, $scope));
 }
 
 function first(array $value) {
-    if (!$value) {
-        return null;
-    }
-    return $value[array_key_first($value)] ?? null;
+    return array_first($value);
 }
 
 function g(string $folder, $x = null, $deep = 0, $keys = true) {
@@ -798,19 +774,8 @@ function is(array $value, $valid = null, $keys = false, $that = null, $scope = '
             return $v === $valid;
         };
     }
-    $p = pin($valid, $that, $scope);
-    $r = [];
-    foreach ($value as $k => $v) {
-        if (!$p($v, $k)) {
-            continue;
-        }
-        if ($keys) {
-            $r[$k] = $v;
-            continue;
-        }
-        $r[] = $v;
-    }
-    return $r;
+    $value = array_filter($value, pin($valid, $that, $scope), ARRAY_FILTER_USE_BOTH);
+    return $keys ? $value : array_values($value);
 }
 
 function j(array $a, array $b) {
@@ -871,10 +836,7 @@ function l(?string $value) {
 }
 
 function last(array $value) {
-    if (!$value) {
-        return null;
-    }
-    return $value[array_key_last($value)] ?? null;
+    return array_last($value);
 }
 
 function let(array &$from, string $key, string $join = '.') {
@@ -1035,14 +997,7 @@ function m($value, array $a, array $b) {
 }
 
 function map(array $value, callable $at, $that = null, $scope = 'static') {
-    if (!$value) {
-        return $value;
-    }
-    $p = pin($at, $that, $scope);
-    foreach ($value as $k => $v) {
-        $value[$k] = $p($v, $k);
-    }
-    return $value;
+    return $value ? array_map(pin($at, $that, $scope), $value, array_keys($value)) : $value;
 }
 
 function move(string $path, string $to, ?string $as = null) {
@@ -1127,18 +1082,10 @@ function not(array $value, $valid = null, $keys = false, $that = null, $scope = 
         };
     }
     $p = pin($valid, $that, $scope);
-    $r = [];
-    foreach ($value as $k => $v) {
-        if ($p($v, $k)) {
-            continue;
-        }
-        if ($keys) {
-            $r[$k] = $v;
-            continue;
-        }
-        $r[] = $v;
-    }
-    return $r;
+    $value = array_filter($value, function ($v, $k) use ($p) {
+        return !$p($v, $k);
+    }, ARRAY_FILTER_USE_BOTH);
+    return $keys ? $value : array_values($value);
 }
 
 function o($value, $safe = true) {
