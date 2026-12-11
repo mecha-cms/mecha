@@ -1214,7 +1214,7 @@ function pattern(string $glob) {
                 ++$i;
                 continue;
             }
-            $s .= ($d ? "" : '(') . '[^/]*' . ($d ? "" : ')');
+            $s .= ($d ? "" : '(') . '[^/]+' . ($d ? "" : ')');
             continue;
         }
         if (',' === $c) {
