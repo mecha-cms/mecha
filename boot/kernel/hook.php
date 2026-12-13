@@ -4,7 +4,6 @@ class Hook extends Proxy {
 
     private function __construct() {}
 
-    protected static $current;
     protected static $lot;
 
     public static function get(?string $name = null) {
@@ -24,7 +23,6 @@ class Hook extends Proxy {
                 }
             }
         } else {
-            self::$current[$c] = $name;
             if (!isset(self::$lot[1][$c][$name])) {
                 self::$lot[1][$c][$name] = [];
                 return $lot[0] ?? null;
@@ -44,11 +42,6 @@ class Hook extends Proxy {
             }
         }
         return $lot[0] ?? null;
-    }
-
-    public static function is(?string $name = null) {
-        $c = static::class;
-        return isset($name) ? self::$current[$c] === $name : self::$current[$c];
     }
 
     public static function let($name = null, ?callable $task = null) {
