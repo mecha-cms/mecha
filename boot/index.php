@@ -996,8 +996,13 @@ function m($value, array $a, array $b) {
     return ($value - $a[0]) * ($b[1] - $b[0]) / ($a[1] - $a[0]) + $b[0];
 }
 
-function map(array $value, callable $at, $that = null, $scope = 'static') {
-    return $value ? array_map(pin($at, $that, $scope), $value, array_keys($value)) : $value;
+function map(array $value, callable $at, $keys = false, $that = null, $scope = 'static') {
+    if (!$value) {
+        return $value;
+    }
+    $k = array_keys($value);
+    $v = array_map(pin($at, $that, $scope), $value, $k);
+    return $keys ? array_combine($k, $v) : $v;
 }
 
 function move(string $path, string $to, ?string $as = null) {
@@ -1261,17 +1266,17 @@ function pin(callable $task, $that = null, $scope = 'static') {
     return $that ? $task->bindTo($that, $scope) : $task;
 }
 
-function pluck(array $from, string $key, $value = null, $that = null, $scope = 'static') {
+function pluck(array $from, string $key, $value = null, $keys = false, $that = null, $scope = 'static') {
     if (!$from) {
         return [];
     }
-    $dot = false !== strpos(strtr($key, ["\\." => P]), '.');
-    return map($from, function ($v, $k) use ($dot, $key, $value) {
-        if ($dot && is_array($v)) {
+    $deep = false !== strpos(strtr($key, ["\\." => P]), '.');
+    return map($from, function ($v, $k) use ($deep, $key, $value) {
+        if ($deep && is_array($v)) {
             return get($v, $key) ?? $value;
         }
         return $v[$key] ?? $value;
-    }, $that, $scope);
+    }, $keys, $that, $scope);
 }
 
 function pop(array &$value, $keys = false) {
