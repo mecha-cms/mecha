@@ -689,13 +689,12 @@ function get(array $from, string $key, string $join = '.') {
     if (!$from) {
         return null;
     }
-    $keys = explode($join, strtr($key, ["\\" . $join => P]));
+    $keys = str_replace(P, $join, explode($join, v($key, $join, "", P) ?? ""));
     foreach ($keys as $key) {
-        $key = strtr($key, [P => $join]);
         if (!is_array($from) || !array_key_exists($key, $from)) {
             return null;
         }
-        $from =& $from[$key];
+        $from = $from[$key];
     }
     return $from;
 }
@@ -715,13 +714,12 @@ function has(array $from, string $key, string $join = '.') {
     if (!$from) {
         return false;
     }
-    $keys = explode($join, strtr($key, ["\\" . $join => P]));
+    $keys = str_replace(P, $join, explode($join, v($key, $join, "", P) ?? ""));
     foreach ($keys as $key) {
-        $key = strtr($key, [P => $join]);
         if (!is_array($from) || !array_key_exists($key, $from)) {
             return false;
         }
-        $from =& $from[$key];
+        $from = $from[$key];
     }
     return true;
 }
@@ -843,10 +841,10 @@ function let(array &$from, string $key, string $join = '.') {
     if (!$from) {
         return false;
     }
-    $keys = explode($join, strtr($key, ["\\" . $join => P]));
-    $k = strtr(array_pop($keys), [P => $join]);
+    $keys = str_replace(P, $join, explode($join, v($key, $join, "", P) ?? ""));
+    $k = array_pop($keys);
     while ($keys) {
-        $key = strtr(array_shift($keys), [P => $join]);
+        $key = array_shift($keys);
         if (is_array($from) && array_key_exists($key, $from)) {
             $from =& $from[$key];
         }
@@ -1270,7 +1268,7 @@ function pluck(array $from, string $key, $value = null, $keys = false, $that = n
     if (!$from) {
         return [];
     }
-    $deep = false !== strpos(strtr($key, ["\\." => P]), '.');
+    $deep = false !== strpos(v($key, '.', "", P) ?? "", '.');
     return map($from, function ($v, $k) use ($deep, $key, $value) {
         if ($deep && is_array($v)) {
             return get($v, $key) ?? $value;
@@ -1462,10 +1460,10 @@ function seal(string $path, $seal = null) {
 }
 
 function set(array &$to, string $key, $value = null, string $join = '.') {
-    $keys = explode($join, strtr($key, ["\\" . $join => P]));
-    $k = strtr(array_pop($keys), [P => $join]);
+    $keys = str_replace(P, $join, explode($join, v($key, $join, "", P) ?? ""));
+    $k = array_pop($keys);
     while ($keys) {
-        $key = strtr(array_shift($keys), [P => $join]);
+        $key = array_shift($keys);
         if (!array_key_exists($key, $to)) {
             $to[$key] = [];
         }
@@ -1608,29 +1606,23 @@ function spew(string $path) {
     yield $path;
 }
 
-function step(string $value, string $join = '.', int $direction = 1) {
-    $value = strtr($value, ["\\" . $join => P]);
-    if (false !== strpos($value, $join)) {
-        $values = explode($join, $value);
-        $v = -1 === $direction ? array_pop($values) : array_shift($values);
-        $k = strtr(implode($join, $values), [P => $join]);
-        $c = [$k => strtr($v, [P => $join])];
-        if (-1 === $direction) {
-            while (null !== ($value = array_pop($values))) {
-                $v = strtr($value . $join . $v, [P => $join]);
-                $k = strtr(implode($join, $values), [P => $join]);
-                $c += [$k => $v];
-            }
-        } else {
-            while (null !== ($value = array_shift($values))) {
-                $v .= strtr($join . $value, [P => $join]);
-                $k = strtr(implode($join, $values), [P => $join]);
-                $c = [$k => $v] + $c;
-            }
-        }
-        return $c;
+function step(string $value, string $join = '.', int $dir = 1) {
+    $value = v($value, $join, "", P) ?? "";
+    if (false === strpos($value, $join)) {
+        return ["" => $value];
     }
-    return ["" => $value];
+    $limit = count($values = explode($join, $value));
+    $r = [];
+    if (-1 === $dir) {
+        for ($i = $limit - 1; $i >= 0; --$i) {
+            $r[implode($join, array_slice($values, 0, $i))] ??= implode($join, array_slice($values, $i));
+        }
+    } else {
+        for ($i = $limit; $i >= 1; --$i) {
+            $r[implode($join, array_slice($values, $i))] ??= implode($join, array_slice($values, 0, $i));
+        }
+    }
+    return $r;
 }
 
 function store(string $path, array $blob, ?string $as = null) {
@@ -1702,15 +1694,21 @@ function u(?string $value) {
     return "" !== ($s = function_exists($f = 'mb_strtoupper') ? $f($value ?? "") : strtoupper($value ?? "")) ? $s : null;
 }
 
-function v(?string $value, string $c = "'", string $d = "-+*/=:()[]{}<>^$.?!|\\") {
+function v(?string $value, string $c = "'", string $d = '!#$()*+-.:<=>?[]^{|}', ?string $e = null) {
+    $c .= $d;
     if ("" === ($s = $value ?? "") || false === strpos($s, "\\")) {
-        return $s;
+        return "" !== $s ? $s : null;
     }
-    $r = [];
-    foreach (str_split($c . $d, 1) as $v) {
-        $r["\\" . $v] = $v;
+    static $cache = [];
+    if (!isset($cache[$c . $e])) {
+        $limit = strlen($c);
+        $r = ["\\\\" => "\\"];
+        for ($i = 0; $i < $limit; ++$i) {
+            $r["\\" . $c[$i]] = $e ?? $c[$i];
+        }
+        $cache[$c . $e] = $r;
     }
-    return "" !== ($s = strtr($s, $r)) ? $s : null;
+    return "" !== ($s = strtr($value, $cache[$c . $e])) ? $s : null;
 }
 
 function w(?string $value, $keep = [], $break = false) {
@@ -1726,8 +1724,21 @@ function w(?string $value, $keep = [], $break = false) {
     return "" !== $s ? $s : null;
 }
 
-function x(?string $value, string $c = "'", string $d = "-+*/=:()[]{}<>^$.?!|\\") {
-    return "" !== ($s = addcslashes($value ?? "", $c . $d)) ? $s : null;
+function x(?string $value, string $c = "'", string $d = '!#$()*+-.:<=>?[]^{|}', ?string $e = null) {
+    $c .= $d;
+    if ("" === ($s = $value ?? "") || strcspn($s, $c . "\\") === strlen($s)) {
+        return "" !== $s ? $s : null;
+    }
+    static $cache = [];
+    if (!isset($cache[$c . $e])) {
+        $limit = strlen($c);
+        $r = ["\\" => "\\\\"];
+        for ($i = 0; $i < $limit; ++$i) {
+            $r[$c[$i]] = "\\" . $c[$i];
+        }
+        $cache[$c . $e] = $r;
+    }
+    return "" !== ($s = strtr($value, $cache[$c . $e])) ? $s : null;
 }
 
 function y(iterable $value, $deep = 0) {
@@ -1894,7 +1905,7 @@ if ('application/json' === strtolower(type() ?? "")) {
             $r = [];
             if (!is_array(reset($lot))) {
                 if (isset($lot[$k = 'full_path'])) {
-                    $v = strtr($lot[$k], [D => '/']);
+                    $v = strtr($lot[$k], D, '/');
                     $r['route'] = "" !== $v ? '/' . $v : null;
                     unset($lot[$k]);
                 }
@@ -1906,7 +1917,7 @@ if ('application/json' === strtolower(type() ?? "")) {
             }
             if (isset($lot[$k = 'full_path'])) {
                 foreach ($lot[$k] as $kk => $vv) {
-                    $vv = strtr($vv, [D => '/']);
+                    $vv = strtr($vv, D, '/');
                     $r[$kk]['route'] = "" !== $vv ? '/' . $vv : null;
                 }
                 unset($lot[$k]);
@@ -2018,7 +2029,7 @@ try {
         [$n, $name] = explode(D, substr($v, $eat), 3);
         if (empty(lot(strtoupper($n))[0][$name])) {
             $uses[$v] = content(dirname($v) . D . '.stack') ?? $n . '.' . $name;
-            State::set($n . '.' . ($k = strtr($name, ['.' => "\\."])), []);
+            State::set($n . '.' . ($k = x($name, '.', "")), []);
             if (is_file($v = dirname($v) . D . 'state.php')) {
                 (static function ($k, $v, $lot) {
                     extract(lot(), EXTR_SKIP);
