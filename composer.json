@@ -63,6 +63,7 @@
   "license": "GPL-3.0-or-later",
   "name": "mecha-cms/mecha",
   "require": {
+    "ext-fileinfo": "*",
     "ext-json": "*",
     "mecha-cms/composer": "^1.0.0",
     "mecha-cms/x.asset": "^2.0.0",
