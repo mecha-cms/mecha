@@ -84,7 +84,7 @@ class Link extends Proxy {
         if (0 === strpos($value = $value ?? "", '//')) {
             $value = 'http:' . $value; // Force scheme
         }
-        extract(parse_url($value), EXTR_SKIP);
+        extract(parse_url($value) ?: [], EXTR_SKIP);
         $this->_hash((string) ($fragment ?? ""));
         $this->_host((string) ($host ?? ""));
         $this->_path((string) ($path ?? ""));
