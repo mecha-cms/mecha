@@ -171,7 +171,7 @@ class Batch extends Proxy {
     }
 
     public function offsetGet($key): mixed {
-        return $this->value($this->lot[$key] ?? null);
+        return $this->value($this->lot[$key] ?? null, $key);
     }
 
     public function offsetSet($key, $value): void {
