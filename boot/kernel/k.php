@@ -12,7 +12,7 @@ final class K extends Proxy {
         return array_key_last($value);
     }
 
-    public static function name(string $value) {
+    public static function n(string $value) {
         $s = implode(D, map(explode(P, strtr($value, "/\\", P . P)), static function ($v) use ($f) {
             return strtr(S::h($v, '-', $f, '_') ?? "", ['__' => '.']);
         }));

@@ -35,6 +35,10 @@ final class H extends Proxy {
         return self::reply($key);
     }
 
+    public static function has($key) {
+        // TODO
+    }
+
     public static function IP() {
         if ($for = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? "") {
             $s = trim(strstr($for, ',', true) ?: $for);

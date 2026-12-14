@@ -4,7 +4,7 @@ final class O extends Proxy {
 
     private function __construct() {}
 
-    public static function name(string $value) {
+    public static function n(string $value) {
         $s = implode(D, A::map(explode(P, strtr($value, "/\\", P . P)), static function ($v) use ($f) {
             return ltrim(strtr(S::h($v, '-', $f, '_') ?? "", [
                 '_-' => '_',
