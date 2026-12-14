@@ -309,7 +309,7 @@ function cookie(...$lot) {
     if (!is_array($with)) {
         $with = ['expires' => $with];
     }
-    $with = patch([
+    $with = A::patch([
         'domain' => "",
         'expires' => '+1 day',
         'httponly' => true, // Safe by default
@@ -397,7 +397,7 @@ function e($value, array $lot = []) {
             }
             return false !== strpos($value, '.') ? (float) $value : (int) $value;
         }
-        if (array_key_exists($value, $lot = patch([
+        if (array_key_exists($value, $lot = A::patch([
             'FALSE' => false,
             'NULL' => null,
             'TRUE' => true,
@@ -969,7 +969,7 @@ function &lot(...$lot) {
     };
     if (0 === ($limit = count($lot)) || 1 === $limit && is_array($lot[0])) {
         $r = [];
-        foreach (patch($GLOBALS, $lot[0] ?? [], false) as $k => $v) {
+        foreach (array_replace($GLOBALS, $lot[0] ?? []) as $k => $v) {
             if ($test($k)) {
                 $r[$k] = $v;
             }
@@ -1873,6 +1873,22 @@ lot('F', [
 
 lot('H', [null, null]); // Header(s)
 
+// Watch `.\boot\kernel\**.php`
+d($folder = __DIR__ . D . 'kernel', static function ($object, $f) use ($folder) {
+    // Load `.\boot\plug\**.php`
+    if (is_file($file = dirname($folder) . D . 'plug' . D . $f . '.php')) {
+        extract(lot(), EXTR_SKIP);
+        require $file;
+    }
+    // Load `.\[xy]\*\boot\plug\**.php`
+    foreach (glob(dirname($folder) . D . '[xy]' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
+        if (!is_file(dirname($v, 3) . D . 'index.php')) {
+            continue; // Skip in-active extension(s) and layout(s)
+        }
+        require $v;
+    }
+});
+
 // Map the request body to the `$_GET`, `$_POST`, and/or `$_REQUEST` variable(s) if it was sent as `application/json`
 // for easier processing. For request method(s) other than “GET” and “POST”, use the `$_REQUEST` variable.
 $q = strtoupper($_SERVER['REQUEST_METHOD'] ?? "");
@@ -1940,22 +1956,6 @@ if ('application/json' === strtolower(type() ?? "")) {
     }
 }
 
-// Watch `.\boot\kernel\**.php`
-d($folder = __DIR__ . D . 'kernel', static function ($object, $f) use ($folder) {
-    // Load `.\boot\plug\**.php`
-    if (is_file($file = dirname($folder) . D . 'plug' . D . $f . '.php')) {
-        extract(lot(), EXTR_SKIP);
-        require $file;
-    }
-    // Load `.\[xy]\*\boot\plug\**.php`
-    foreach (glob(dirname($folder) . D . '[xy]' . D . '*' . D . 'boot' . D . 'plug' . D . $f . '.php', GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
-        if (!is_file(dirname($v, 3) . D . 'index.php')) {
-            continue; // Skip in-active extension(s) and layout(s)
-        }
-        require $v;
-    }
-});
-
 // Add a hook that will execute just before the response body is sent
 header_register_callback(static function () {
     Hook::hit('enter');
@@ -1978,7 +1978,7 @@ $host = $_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? "";
 $port = (int) ($_SERVER['SERVER_PORT'] ?? 0);
 $scheme = 'http' . (443 === $port || 'off' !== ($_SERVER['HTTPS'] ?? 'off') ? 's' : "");
 
-[$path, $query] = patch(["", ""], explode('?', $_SERVER['REQUEST_URI'], 2));
+[$path, $query] = array_replace(["", ""], explode('?', $_SERVER['REQUEST_URI'], 2));
 
 $path = trim(strtr($path, [
     "\\" => '/',
@@ -2033,7 +2033,7 @@ try {
             if (is_file($v = dirname($v) . D . 'state.php')) {
                 (static function ($k, $v, $lot) {
                     extract(lot(), EXTR_SKIP);
-                    State::set($n . '.' . $k, patch((array) require $v, $lot));
+                    State::set($n . '.' . $k, A::patch((array) require $v, $lot));
                 })($k, $v, $state[$n][$name] ?? []);
             }
         }

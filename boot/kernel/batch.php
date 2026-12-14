@@ -5,7 +5,7 @@ class Batch extends Proxy {
     protected $join;
     protected $lot;
 
-    protected static $c = [];
+    protected static $c;
 
     public function __call(string $kin, array $lot = []) {
         return $this->a8e($kin) ? $this->{$kin} : parent::__call($kin, $lot);
@@ -35,6 +35,46 @@ class Batch extends Proxy {
         return (string) $this->join($this->join);
     }
 
+    public function _index(string $key) {
+        if (!($lot = $this->lot) || !array_key_exists($key, $lot)) {
+            return null;
+        }
+        $at = 0;
+        foreach ($lot as $k => $v) {
+            if ($key === $k) {
+                return $at;
+            }
+            ++$at;
+        }
+        return null;
+    }
+
+    public function _key(int $index) {
+        if ($index < 0 || $index >= $this->count()) {
+            return null;
+        }
+        $at = 0;
+        foreach ($this->lot as $k => $v) {
+            if ($index === $at) {
+                return $k;
+            }
+            ++$at;
+        }
+        return null;
+    }
+
+    public function _keys() {
+        return array_keys($this->lot);
+    }
+
+    public function _value($value, $key) {
+        return $value;
+    }
+
+    public function _values() {
+        return array_values($this->lot);
+    }
+
     public function all($valid) {
         return all($this->lot, is_callable($valid) ? function ($v, $k) use ($valid) {
             return $valid($this->value($v, $k), $k);
@@ -48,20 +88,21 @@ class Batch extends Proxy {
     }
 
     public function batch() {
-        return 0 !== ($r = self::$c[spl_object_id($this)][0] ?? 0) ? new static($r, $this->join) : $this;
+        return 0 !== ($lot = self::$c[$this][0]->lot ?? 0) ? new static($lot, $this->join) : $this;
     }
 
     public function chunk(int $step = 5, int $at = -1, $keys = false) {
-        $that = new static($this->lot, $this->join);
         if ($step < 1) {
-            return $that;
+            return new static($this->lot, $this->join);
         }
-        self::$c[spl_object_id($that)] = [$lot = $that->lot, $step];
-        $lot = array_chunk($lot, $step, $keys);
         if ($at > -1) {
-            $lot = $lot[$at] ?? [];
+            $lot = array_slice($this->lot, $at * $step, $step, $keys);
+        } else {
+            $lot = array_chunk($this->lot, $step, $keys);
         }
-        $that->lot = $lot;
+        $that = new static($lot, $this->join);
+        self::$c ??= new WeakMap;
+        self::$c[$that] = [$this, $step];
         return $that;
     }
 
@@ -97,17 +138,7 @@ class Batch extends Proxy {
     }
 
     public function index(string $key) {
-        if (!($lot = $this->lot) || !array_key_exists($key, $lot)) {
-            return null;
-        }
-        $at = 0;
-        foreach ($lot as $k => $v) {
-            if ($key === $k) {
-                return $at;
-            }
-            ++$at;
-        }
-        return null;
+        return $this->_index($key);
     }
 
     public function is($valid, $keys = false) {
@@ -121,21 +152,11 @@ class Batch extends Proxy {
     }
 
     public function key(int $index) {
-        if ($index < 0 || $index >= $this->count()) {
-            return null;
-        }
-        $at = 0;
-        foreach ($this->lot as $k => $v) {
-            if ($index === $at) {
-                return $k;
-            }
-            ++$at;
-        }
-        return null;
+        return $this->_key($index);
     }
 
     public function keys() {
-        return new static(array_keys($this->lot), $this->join);
+        return new static($this->_keys(), $this->join);
     }
 
     public function last() {
@@ -175,6 +196,7 @@ class Batch extends Proxy {
     }
 
     public function offsetSet($key, $value): void {
+        $value = $this->_value($value, $key);
         isset($key) ? ($this->lot[$key] = $value) : ($this->lot[] = $value);
     }
 
@@ -252,14 +274,14 @@ class Batch extends Proxy {
         }
         [$d, $key, $value] = ($c = is_callable($sort)) ? [1, null, null] : patch([1, null, null], (array) $sort);
         if (null !== $key) {
-            if (0 === strpos($key, '__')) {
+            if (0 === strpos($key = (string) $key, '__')) {
                 return $this; // Don’t let user(s) put in key(s) like `__construct`
             }
-            $items = $this->pluck((string) $key, $value, true)->get();
+            $values = $this->pluck($key, $value, true)->get();
         } else {
-            $items = [];
+            $values = [];
             foreach ($lot as $k => $v) {
-                $items[$k] = $this->value($v, $k);
+                $values[$k] = $this->value($v, $k);
             }
         }
         if ($c) {
@@ -270,32 +292,32 @@ class Batch extends Proxy {
                 return $desc ? $b <=> $a : $a <=> $b;
             };
         }
-        $q = array_keys($lot);
-        usort($q, static function ($a, $b) use ($items, $sort) {
-            return $sort($items[$a], $items[$b]);
+        $ref = array_keys($lot);
+        usort($ref, static function ($a, $b) use ($sort, $values) {
+            return $sort($values[$a], $values[$b]);
         });
-        $r = [];
-        foreach ($q as $k) {
-            $keys ? ($r[$k] = $lot[$k]) : ($r[] = $lot[$k]);
+        $it = [];
+        foreach ($ref as $r) {
+            $keys ? ($it[$r] = $lot[$r]) : ($it[] = $lot[$r]);
         }
-        $this->lot = $r;
+        $this->lot = $it;
         return $this;
     }
 
     public function step() {
-        return self::$c[spl_object_id($this)][1] ?? 1;
+        return self::$c[$this][1] ?? 1;
     }
 
     public function total() {
-        return count(self::$c[spl_object_id($this)][0] ?? $this->lot);
+        return count(self::$c[$this][0] ?? $this);
     }
 
-    public function value($v, $k) {
-        return $v;
+    public function value($value, $key) {
+        return $value;
     }
 
     public function values() {
-        return new static(array_values($this->lot), $this->join);
+        return new static($this->_values(), $this->join);
     }
 
     public static function from(...$lot) {
