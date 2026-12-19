@@ -18,53 +18,49 @@ if (defined('TEST')) {
     }
 }
 
-function &_share(...$lot) {
+function &_share(int $id = 0, ...$lot) {
     static $c = [];
+    $c[$id] ??= [];
     $i = count($lot);
+    $r = null;
     if (0 === $i) {
-        return $c;
+        return $c[$id];
     }
-    $c[$lot[0]] ??= null;
-    if ($i > 1) {
-        $c[$lot[0]] = $lot[1];
+    if (1 === $i) {
+        return $c[$id][$lot[0]];
     }
-    return $c[$lot[0]];
+    if (null === $lot[1]) {
+        unset($c[$id][$lot[0]]);
+        return $r;
+    }
+    $c[$id][$lot[0]] = $lot[1];
+    return $c[$id][$lot[0]];
 }
 
 function &_top(...$lot) {
-    static $valid = function (string $name) {
-        if ("" === $name) {
-            return false;
-        }
-        // <https://www.php.net/variables.basics>
-        static $a, $b;
-        if (!isset($a)) {
-            $a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_' . implode("", range("\x80", "\xff"));
-            $b = $a . '0123456789';
-        }
-        if (1 !== strspn($name[0], $a)) {
-            return false;
-        }
-        return strlen($name) - 1 === strspn($name, $b, 1);
-    };
-    if (0 === ($limit = count($lot)) || 1 === $limit && is_array($lot[0])) {
+    $top =& _share(0, 'top');
+    $top ??= [];
+    if (0 === ($i = count($lot)) || 1 === $i && is_array($lot[0])) {
         $r = [];
-        foreach (array_replace($GLOBALS, $lot[0] ?? []) as $k => $v) {
-            if ($valid($k)) {
+        foreach (array_replace($top, $lot[0] ?? []) as $k => $v) {
+            if (null !== $v && _var($k)) {
                 $r[$k] = $v;
             }
         }
         return $r;
     }
-    $GLOBALS[$lot[0]] ??= null;
-    if (1 === $limit && $valid($lot[0])) {
-        return $GLOBALS[$lot[0]];
+    $r = null;
+    if (!_var($lot[0])) {
+        return $r;
     }
-    $r =& $lot[1];
-    if ($valid($lot[0])) {
-        $GLOBALS[$lot[0]] = $r;
+    if ($i > 1) {
+        if (null === $lot[1]) {
+            unset($top[$lot[0]]);
+            return $r;
+        }
+        $top[$lot[0]] = $lot[1];
     }
-    return $r;
+    return $top[$lot[0]];
 }
 
 function _all(array $value, callable $valid, $that = null, $scope = 'static') {
@@ -211,7 +207,7 @@ function _apart(string $value, array $raw = [], array $void = []) {
 }
 
 function _ask($key = true) {
-    if (null === ($h = _share('h')[0])) {
+    if (null === ($h = _share(1, 'h')[0])) {
         if (function_exists($f = 'apache_request_headers')) {
             $h = e(array_change_key_case((array) $f(), CASE_LOWER));
         }
@@ -220,7 +216,7 @@ function _ask($key = true) {
                 $h[strtolower(strtr(substr($k, 5), '_', '-'))] = e($v);
             }
         }
-        _share('h')[0] = $h;
+        _share(1, 'h')[0] = $h;
     }
     if (is_array($key)) {
         $r = [];
@@ -1016,7 +1012,7 @@ function _pop(array &$value, $keys = false) {
 }
 
 function _reply($key = true) {
-    if (null === ($h = _share('h')[1])) {
+    if (null === ($h = _share(1, 'h')[1])) {
         if (function_exists($f = 'apache_response_headers')) {
             $h = e(array_change_key_case((array) $f(), CASE_LOWER));
         }
@@ -1032,7 +1028,7 @@ function _reply($key = true) {
                 $h[$k] = $v;
             }
         }
-        _share('h')[1] = $h;
+        _share(1, 'h')[1] = $h;
     }
     if (is_array($key)) {
         $r = [];
@@ -1310,8 +1306,24 @@ function _type(?string $value = null) {
     _with('content-type', trim(strstr($value . ';', ';', true)) . '; charset=utf-8');
 }
 
+function _var($s) {
+    if (!is_string($s) || "" === $s) {
+        return false;
+    }
+    // <https://www.php.net/variables.basics>
+    static $a, $b;
+    if (!isset($a)) {
+        $a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_' . implode("", range("\x80", "\xff"));
+        $b = $a . '0123456789';
+    }
+    if (1 !== strspn($s[0], $a)) {
+        return false;
+    }
+    return strlen($s) - 1 === strspn($s, $b, 1);
+}
+
 function _with($key, $value = null) {
-    _share('h')[1] = null; // Clear cache
+    _share(1, 'h')[1] = null; // Clear cache
     if (is_array($key)) {
         foreach ($key as $k => $v) {
             $k = strtolower($k);
@@ -1368,7 +1380,7 @@ function o2n(string $value, $f = false) {
     return "" !== $s ? $s : null;
 }
 
-_share('f', [
+_share(1, 'f', [
     '°' => 'deg',
     '¹' => '1', '²' => '2', '³' => '3',
     'À' => 'A', 'Á' => 'A', 'Â' => 'A', 'Ã' => 'A', 'Ä' => 'A', 'Å' => 'A',
@@ -1396,8 +1408,8 @@ _share('f', [
     'þ' => 'th'
 ]);
 
-_share('h', [null, null]);
-_share('i', []);
+_share(1, 'h', [null, null]);
+_share(1, 'i', []);
 
 function a($value, $safe = true) {
     if ($safe && is_object($value) && 'stdClass' !== get_class($value)) {
@@ -1486,7 +1498,7 @@ function e($value, array $lot = []) {
 }
 
 function f(string $value, $f = true, string $keep = "") {
-    static $lot = (array) _share('f');
+    static $lot = (array) _share(1, 'f');
     $s = strip_tags(html_entity_decode($value, ENT_HTML5 | ENT_QUOTES, 'UTF-8'));
     if (!$f || is_array($f)) {
         $s = $lot ? strtr($s, array_replace($lot, false === $f ? [] : (array) $f)) : $s;
@@ -1551,7 +1563,7 @@ function i(string $value, $lot = [], ?string $or = null) {
             $v = i($v);
         }
     }
-    $s = $raw = _share('i')[$value] ?? $or ?? $value;
+    $s = $raw = _share(1, 'i')[$value] ?? $or ?? $value;
     try {
         $s = $lot ? vsprintf($s, $lot) : $s;
         // Also translate the result after the argument(s) are applied
@@ -2093,7 +2105,7 @@ try {
     // Load `.\[xy]\*\boot\index.php`
     foreach (glob(__DIR__ . D . '[xy]' . D . '*' . D . 'boot' . D . 'index.php', GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
         [$n, $name] = explode(D, substr($v, $eat), 3);
-        if (empty(_share($n)[0][$name]) && is_file(dirname($v, 2) . D . 'index.php')) {
+        if (empty(_share(1, $n)[0][$name]) && is_file(dirname($v, 2) . D . 'index.php')) {
             (static function ($v) {
                 extract(_top(), EXTR_SKIP);
                 require $v;
@@ -2104,14 +2116,14 @@ try {
     // Load `.\[xy]\*\index.php`
     foreach (glob(__DIR__ . D . '[xy]' . D . '*' . D . 'index.php', GLOB_NOESCAPE | GLOB_NOSORT) as $v) {
         [$n, $name] = explode(D, substr($v, $eat), 3);
-        if (empty(_share($n)[0][$name])) {
+        if (empty(_share(1, $n)[0][$name])) {
             $uses[$v] = _content(dirname($v) . D . '.stack') ?? $n . '.' . $name;
             State::set($n . '.' . ($k = x($name, '.', "")), []);
             if (is_file($v = dirname($v) . D . 'state.php')) {
-                (static function ($k, $v, $lot) {
+                (static function ($k, $n, $v, $lot) {
                     extract(_top(), EXTR_SKIP);
                     State::set($n . '.' . $k, array_replace_recursive((array) require $v, $lot));
-                })($k, $v, $state[$n][$name] ?? []);
+                })($k, $n, $v, $state[$n][$name] ?? []);
             }
         }
     }
@@ -2120,7 +2132,7 @@ try {
     // Watch `.\[xy]\*\boot\kernel\**.php`
     foreach ($uses as $use) {
         [$n, $name] = explode(D, substr($use, $eat), 3);
-        _share($n)[1][] = $name;
+        _share(1, $n)[1][] = $name;
         d($folder = dirname($use) . D . 'boot' . D . 'kernel', static function ($object, $f) use ($folder) {
             // Load `.\[xy]\*\boot\plug\**.php`
             if (is_file($file = dirname($folder) . D . 'plug' . D . $f . '.php')) {
@@ -2169,9 +2181,5 @@ if (is_file($task = PATH . D . 'task.php')) {
         require $v;
     })($task);
 }
-
-// Reset all possible global variable(s) to keep the presence of user-defined variable(s) clean. We don’t use special
-// feature to define variable in the response so clearing user data on global scope becomes necessary.
-unset($eat, $file, $folder, $hash, $host, $k, $left, $n, $path, $port, $q, $query, $r, $root, $scheme, $sub, $task, $use, $uses, $v, $value);
 
 Hook::hit(['set', 'get', 'let']);

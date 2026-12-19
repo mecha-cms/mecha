@@ -5,6 +5,9 @@ class Hook extends Proxy {
     private function __construct() {}
 
     private static function key($of) {
+        if (!is_object($of)) {
+            return $of;
+        }
         if ($of instanceof Closure) {
             $r = new ReflectionFunction($of);
             $n = $r->getName();
@@ -13,7 +16,7 @@ class Hook extends Proxy {
                 return $o ? $o . '::' . $n : $n;
             }
         }
-        return is_object($of) ? spl_object_id($of) : $of;
+        return spl_object_id($of);
     }
 
     protected static $lot;
