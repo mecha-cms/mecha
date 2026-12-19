@@ -1,6 +1,6 @@
 <?php
 
-class Batch extends Proxy {
+class Lot extends Proxy {
 
     protected $join;
     protected $lot;
@@ -20,8 +20,8 @@ class Batch extends Proxy {
         return $this->c6e($key) ? $this->{$key}() : $this->__call($key);
     }
 
-    public function __invoke(string $join = ', ', $valid = true): mixed {
-        return implode($join, $valid ? is($this->lot, is_callable($valid) ? $valid : function ($v, $k) {
+    public function __invoke(string $join = ', ', ?callable $valid = null): mixed {
+        return implode($join, $valid ? _is($this->lot, $valid ?? function ($v, $k) {
             // Ignore value(s) that cannot be converted to a string
             if (is_array($v) || is_object($v) && !method_exists($v, '__toString')) {
                 return false;
@@ -33,34 +33,6 @@ class Batch extends Proxy {
 
     public function __toString(): string {
         return (string) $this->join($this->join);
-    }
-
-    public function _index(string $key) {
-        if (!($lot = $this->lot) || !array_key_exists($key, $lot)) {
-            return null;
-        }
-        $at = 0;
-        foreach ($lot as $k => $v) {
-            if ($key === $k) {
-                return $at;
-            }
-            ++$at;
-        }
-        return null;
-    }
-
-    public function _key(int $index) {
-        if ($index < 0 || $index >= $this->count()) {
-            return null;
-        }
-        $at = 0;
-        foreach ($this->lot as $k => $v) {
-            if ($index === $at) {
-                return $k;
-            }
-            ++$at;
-        }
-        return null;
     }
 
     public function _keys() {
@@ -75,16 +47,20 @@ class Batch extends Proxy {
         return array_values($this->lot);
     }
 
-    public function all($valid) {
-        return all($this->lot, is_callable($valid) ? function ($v, $k) use ($valid) {
+    public function all(callable $valid) {
+        return _all($this->lot, function ($v, $k) use ($valid) {
             return $valid($this->value($v, $k), $k);
-        } : $valid, $this);
+        }, $this);
     }
 
-    public function any($valid) {
-        return any($this->lot, is_callable($valid) ? function ($v, $k) use ($valid) {
+    public function any(callable $valid) {
+        return _any($this->lot, function ($v, $k) use ($valid) {
             return $valid($this->value($v, $k), $k);
-        } : $valid, $this);
+        }, $this);
+    }
+
+    public function at() {
+        return self::$c[$this][2] ?? 0;
     }
 
     public function batch() {
@@ -92,17 +68,9 @@ class Batch extends Proxy {
     }
 
     public function chunk(int $step = 5, int $at = -1, $keys = false) {
-        if ($step < 1) {
-            return new static($this->lot, $this->join);
-        }
-        if ($at > -1) {
-            $lot = array_slice($this->lot, $at * $step, $step, $keys);
-        } else {
-            $lot = array_chunk($this->lot, $step, $keys);
-        }
-        $that = new static($lot, $this->join);
+        $that = new static(_chunk($this->lot, $step, $at, $keys), $this->join);
         self::$c ??= new WeakMap;
-        self::$c[$that] = [$this, $step];
+        self::$c[$that] = [$this, $step, $at];
         return $that;
     }
 
@@ -111,7 +79,7 @@ class Batch extends Proxy {
     }
 
     public function find(callable $valid) {
-        return find($this->lot, function ($v, $k) use ($valid) {
+        return _find($this->lot, function ($v, $k) use ($valid) {
             return $valid($this->value($v, $k), $k);
         }, $this);
     }
@@ -124,7 +92,7 @@ class Batch extends Proxy {
         if (!$this->lot) {
             return null;
         }
-        return isset($key) ? get($this->lot, $key) : $this->lot;
+        return isset($key) ? _get($this->lot, $key) : $this->lot;
     }
 
     public function getIterator(): Traversable {
@@ -134,25 +102,17 @@ class Batch extends Proxy {
     }
 
     public function has(?string $key) {
-        return has($this->lot, $key);
+        return _has($this->lot, $key);
     }
 
-    public function index(string $key) {
-        return $this->_index($key);
-    }
-
-    public function is($valid, $keys = false) {
-        return new static(is($this->lot, is_callable($valid) ? function ($v, $k) use ($valid) {
+    public function is(callable $valid, $keys = false) {
+        return new static(_is($this->lot, function ($v, $k) use ($valid) {
             return $valid($this->value($v, $k), $k);
-        } : $valid, $keys, $this), $this->join);
+        }, $keys, $this), $this->join);
     }
 
     public function join(string $join = ', ') {
         return $this->__invoke($join);
-    }
-
-    public function key(int $index) {
-        return $this->_key($index);
     }
 
     public function keys() {
@@ -165,26 +125,26 @@ class Batch extends Proxy {
 
     public function let(?string $key = null) {
         if (isset($key)) {
-            return let($this->lot, $key);
+            return _let($this->lot, $key);
         }
         $this->lot = [];
         return true;
     }
 
     public function limit(int $limit = 5, $keys = false) {
-        return $this->slice(0, $limit, $keys);
+        return new static(_limit($this->lot, $limit, $keys), $this->join);
     }
 
     public function map(callable $at, $keys = false) {
-        return new static(map($this->lot, function ($v, $k) use ($at) {
+        return new static(_map($this->lot, function ($v, $k) use ($at) {
             return $at($this->value($v, $k), $k);
         }, $keys, $this), $this->join);
     }
 
-    public function not($valid, $keys = false) {
-        return new static(not($this->lot, is_callable($valid) ? function ($v, $k) use ($valid) {
+    public function not(callable $valid, $keys = false) {
+        return new static(_not($this->lot, function ($v, $k) use ($valid) {
             return $valid($this->value($v, $k), $k);
-        } : $valid, $keys, $this), $this->join);
+        }, $keys, $this), $this->join);
     }
 
     public function offsetExists($key): bool {
@@ -204,25 +164,28 @@ class Batch extends Proxy {
         unset($this->lot[$key]);
     }
 
-    public function pluck(string $key, $value = null, $keys = false) {
+    public function pluck($key, $value = null, $keys = false) {
         if (!$lot = $this->lot) {
             return new static($lot, $this->join);
         }
-        $deep = false !== strpos(strtr($key, ["\\." => P]), '.');
-        return new static(map($lot, function ($v, $k) use ($deep, $key, $value) {
+        $deep = false !== strpos(v($key = (string) $key, '.', "", P) ?? "", '.');
+        return new static(_map($lot, function ($v, $k) use ($deep, $key, $value) {
             $v = $this->value($v, $k);
             if ($deep) {
                 if (is_array($v)) {
-                    return get($v, $key) ?? $value;
+                    return _get($v, $key) ?? $value;
                 }
                 if (is_object($v)) {
-                    $key = explode('.', strtr($key, ["\\." => P]), 2);
-                    $s = $v->{$key[0]} ?? $v->{f2p($key[0])} ?? null;
+                    if (0 === strpos($key, '__')) {
+                        return $this;
+                    }
+                    $key = str_replace(P, '.', explode('.', v($key, '.', "", P) ?? "", 2));
+                    $s = $v->{$key[0]} ?? $v->{n2k($key[0])} ?? null;
                     if ($v instanceof ArrayAccess) {
                         $s ??= $v->offsetGet($key[0]) ?? null;
                     }
                     if (is_iterable($s) && isset($key[1])) {
-                        return get(y($s, true), strtr($key[1], [P => "\\."])) ?? $value;
+                        return _get(y($s, true), x($key[1], P, "", '.')) ?? $value;
                     }
                     return $s ?? $value;
                 }
@@ -231,7 +194,10 @@ class Batch extends Proxy {
                 return $v[$key] ?? $value;
             }
             if (is_object($v)) {
-                $s = $v->{$key} ?? $v->{f2p($key)} ?? null;
+                if (0 === strpos($key, '__')) {
+                    return $this;
+                }
+                $s = $v->{$key} ?? $v->{n2k($key)} ?? null;
                 if ($v instanceof ArrayAccess) {
                     $s ??= $v->offsetGet($key) ?? null;
                 }
@@ -242,27 +208,27 @@ class Batch extends Proxy {
     }
 
     public function pop($keys = false) {
-        return ($lot = $this->lot) ? $this->value(pop($this->lot, $keys), array_key_last($lot)) : null;
+        return ($lot = $this->lot) ? $this->value(_pop($this->lot, $keys), array_key_last($lot)) : null;
     }
 
     public function reverse($keys = false) {
-        return new static(array_reverse($this->lot, $keys), $this->join);
+        return new static(_reverse($this->lot, $keys), $this->join);
     }
 
     public function set($key, $value = null) {
-        return set($this->lot, $key, $value);
+        return _set($this->lot, $key, $value);
     }
 
     public function shake($keys = false) {
-        return new static(shake($this->lot, $keys), $this->join);
+        return new static(_shake($this->lot, $keys), $this->join);
     }
 
     public function shift($keys = false) {
-        return ($lot = $this->lot) ? $this->value(shift($this->lot, $keys), array_key_first($lot)) : null;
+        return ($lot = $this->lot) ? $this->value(_shift($this->lot, $keys), array_key_first($lot)) : null;
     }
 
     public function slice(int $at, ?int $limit = null, $keys = false) {
-        return new static(array_slice($this->lot, $at, $limit, $keys), $this->join);
+        return new static(_slice($this->lot, $at, $limit, $keys), $this->join);
     }
 
     public function sort($sort = 1, $keys = false) {
@@ -272,11 +238,8 @@ class Batch extends Proxy {
             }
             return $this;
         }
-        [$d, $key, $value] = ($c = is_callable($sort)) ? [1, null, null] : patch([1, null, null], (array) $sort);
+        [$d, $key, $value] = ($f = is_callable($sort)) ? [1, null, null] : array_replace([1, null, null], (array) $sort);
         if (null !== $key) {
-            if (0 === strpos($key = (string) $key, '__')) {
-                return $this; // Don’t let user(s) put in key(s) like `__construct`
-            }
             $values = $this->pluck($key, $value, true)->get();
         } else {
             $values = [];
@@ -284,8 +247,8 @@ class Batch extends Proxy {
                 $values[$k] = $this->value($v, $k);
             }
         }
-        if ($c) {
-            $sort = pin($sort, $this);
+        if ($f) {
+            $sort = _pin($sort, $this);
         } else {
             $desc = -1 === $d || SORT_DESC === $d;
             $sort = static function ($a, $b) use ($desc) {
@@ -296,16 +259,16 @@ class Batch extends Proxy {
         usort($ref, static function ($a, $b) use ($sort, $values) {
             return $sort($values[$a], $values[$b]);
         });
-        $it = [];
+        $top = [];
         foreach ($ref as $r) {
-            $keys ? ($it[$r] = $lot[$r]) : ($it[] = $lot[$r]);
+            $keys ? ($top[$r] = $lot[$r]) : ($top[] = $lot[$r]);
         }
-        $this->lot = $it;
+        $this->lot = $top;
         return $this;
     }
 
     public function step() {
-        return self::$c[$this][1] ?? 1;
+        return self::$c[$this][1] ?? 0;
     }
 
     public function total() {

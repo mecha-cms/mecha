@@ -4,6 +4,18 @@ class Hook extends Proxy {
 
     private function __construct() {}
 
+    private static function key($of) {
+        if ($of instanceof Closure) {
+            $r = new ReflectionFunction($of);
+            $n = $r->getName();
+            if (0 !== strpos($n, '{closure') && !$r->getClosureThis()) {
+                $o = $r->getClosureCalledClass()?->name ?? $r->getClosureScopeClass()?->name;
+                return $o ? $o . '::' . $n : $n;
+            }
+        }
+        return is_object($of) ? spl_object_id($of) : $of;
+    }
+
     protected static $lot;
 
     public static function get(?string $name = null) {
@@ -29,13 +41,13 @@ class Hook extends Proxy {
             }
             if (null !== $that) {
                 foreach (self::$lot[1][$c][$name] as $v) {
-                    if (null !== ($r = hit($v['task'], $lot, $that, $scope))) {
+                    if (null !== ($r = _hit($v['task'], $lot, $that, $scope))) {
                         $lot[0] = $r;
                     }
                 }
             } else {
                 foreach (self::$lot[1][$c][$name] as $v) {
-                    if (null !== ($r = hit($v['task'], $lot))) {
+                    if (null !== ($r = _hit($v['task'], $lot))) {
                         $lot[0] = $r;
                     }
                 }
@@ -59,7 +71,7 @@ class Hook extends Proxy {
                     self::$lot[0][$c][$name] = [];
                     foreach (self::$lot[1][$c][$name] as $k => $v) {
                         if ($v['task'] === $task) {
-                            self::$lot[0][$c][$name][is_object($task) ? spl_object_id($task) : $task] = $v;
+                            self::$lot[0][$c][$name][self::key($task)] = $v;
                             unset(self::$lot[1][$c][$name][$k]);
                         }
                     }
@@ -69,7 +81,7 @@ class Hook extends Proxy {
                 }
             } else {
                 if (isset($task)) {
-                    self::$lot[0][$c][$name][is_object($task) ? spl_object_id($task) : $task] = 1;
+                    self::$lot[0][$c][$name][self::key($task)] = 1;
                 } else {
                     self::$lot[0][$c][$name] = 1;
                 }
@@ -89,9 +101,7 @@ class Hook extends Proxy {
                 self::set((string) $v, $task, $stack);
             }
         } else {
-            if (!empty(self::$lot[0][$c][$name][is_object($task) ? spl_object_id($task) : $task])) {
-                // Skip!
-            } else {
+            if (empty(self::$lot[0][$c][$name][self::key($task)])) {
                 if (!isset(self::$lot[1][$c][$name])) {
                     self::$lot[1][$c][$name] = [];
                 }

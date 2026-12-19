@@ -11,11 +11,11 @@ class XML extends Proxy {
     protected $raw = [];
     protected $void = [];
 
-    protected function apart($value, $raw, $void, $deep, $strict) {
+    protected static function apart($value, $raw, $void, $deep, $strict) {
         $i = -1;
         $lot = [];
         $stack = 0;
-        foreach (apart($value, $raw, $void) as $v) {
+        foreach (_apart($value, $raw, $void) as $v) {
             if ($stack > 0) {
                 if (2 === $v[1]) {
                     if ('/' === $v[0][1]) {
@@ -44,7 +44,7 @@ class XML extends Proxy {
                 }
                 // <https://www.w3.org/TR/xml#d0e2480>
                 $n = substr($t = substr($v[0], 1, $v[2] - 2), 0, $x = strcspn($t, " \n\r\t"));
-                $v = [$n, isset($v[3]) && is_int($v[3]) ? substr($v[0], $v[2], $v[3]) : false, $this->pair(trim(substr($t, $x), '/'))];
+                $v = [$n, isset($v[3]) && is_int($v[3]) ? substr($v[0], $v[2], $v[3]) : false, self::pair(trim(substr($t, $x), '/'))];
                 continue;
             }
             // <https://www.w3.org/TR/xml#sec-starttags>
@@ -54,17 +54,17 @@ class XML extends Proxy {
                 // <https://www.w3.org/TR/xml#d0e2403>
                 if (isset($v[3]) && is_int($v[3])) {
                     $r = substr($r, 0, $v[3]);
-                    $r = $deep ? $this->apart($r, $raw, $void, true === $deep ? $deep : (is_int($deep) && $deep > 1 ? $deep - 1 : false), $strict) : $r;
+                    $r = $deep ? self::apart($r, $raw, $void, true === $deep ? $deep : (is_int($deep) && $deep > 1 ? $deep - 1 : false), $strict) : $r;
                     if ($deep && is_array($r) && 1 === count($r) && is_string($r[0] ?? 0)) {
                         $r = $r[0];
                     }
-                    $v = [$n, $r ?: "", $this->pair(trim(substr($t, $x), '/'))];
+                    $v = [$n, $r ?: "", self::pair(trim(substr($t, $x), '/'))];
                     continue;
                 }
                 if ($strict) {
                     throw new ParseError($v[0]);
                 }
-                $v = [$n, false, $this->pair(trim(substr($t, $x), '/'))];
+                $v = [$n, false, self::pair(trim(substr($t, $x), '/'))];
                 continue;
             }
             // <https://www.w3.org/TR/xml#charsets>
@@ -75,11 +75,11 @@ class XML extends Proxy {
         return $lot;
     }
 
-    protected function pair(string $value) {
+    protected static function pair(string $value) {
         $lot = [];
-        foreach (pair($value) as $k => $v) {
+        foreach (_pair($value) as $k => $v) {
             if ($v && is_string($v)) {
-                $lot[$k] = $this->v($v);
+                $lot[$k] = self::v($v);
                 continue;
             }
             $lot[$k] = $v;
@@ -87,11 +87,11 @@ class XML extends Proxy {
         return $lot;
     }
 
-    protected function v(string $v) {
+    protected static function v(string $v) {
         return htmlspecialchars_decode($v, ENT_HTML5 | ENT_QUOTES | ENT_SUBSTITUTE);
     }
 
-    protected function x(string $v) {
+    protected static function x(string $v) {
         return htmlspecialchars($v, ENT_HTML5 | ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false);
     }
 
@@ -102,7 +102,7 @@ class XML extends Proxy {
         $this->deep = $deep;
         $this->strict = $strict;
         if (is_array($value)) {
-            $this->lot = patch($this->lot, $value);
+            $this->lot = array_replace_recursive($this->lot, $value);
         } else if (is_object($value) && $value instanceof self) {
             $this->lot[0] = $value[0];
             $this->lot[1] = $value[1];
@@ -113,7 +113,7 @@ class XML extends Proxy {
             // Must start with `<` and end with `>`
             if ('<' === substr($value = trim($value), 0, 1) && '>' === substr($value, -1)) {
                 // Must be an element
-                if (1 === count($lot = $this->apart($value, $raw, $void, $deep, $strict))) {
+                if (1 === count($lot = self::apart($value, $raw, $void, $deep, $strict))) {
                     $this->lot = reset($lot);
                 } else if (defined('TEST') && TEST) {
                     throw new ParseError($value);
@@ -155,7 +155,7 @@ class XML extends Proxy {
                     $value .= ' ' . $k . ($strict ? '="' . $k . '"' : "");
                     continue;
                 }
-                $value .= ' ' . $k . '="' . $this->x(is_array($v) || is_object($v) ? json_encode($v) : (null !== $v ? s($v) : "")) . '"';
+                $value .= ' ' . $k . '="' . self::x(is_array($v) || is_object($v) ? json_encode($v) : (null !== $v ? s($v) : "")) . '"';
             }
         }
         if (false === $lot[1]) {

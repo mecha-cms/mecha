@@ -37,13 +37,13 @@ abstract class Proxy implements ArrayAccess, Countable, IteratorAggregate, JsonS
                 if (is_callable($v[0])) {
                     // Alter default function argument(s)
                     if (isset($v[1])) {
-                        $lot = patch((array) $v[1], $lot);
+                        $lot = array_replace((array) $v[1], $lot);
                     }
                     // Limit function argument(s)
                     if (isset($v[2])) {
                         $lot = array_slice($lot, 0, $v[2]);
                     }
-                    return hit($v[0], $lot, $that);
+                    return _hit($v[0], $lot, $that);
                 }
                 return $v[0];
             }

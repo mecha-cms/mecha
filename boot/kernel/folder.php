@@ -8,8 +8,9 @@ class Folder extends Proxy {
         return $this->a8e($kin) ? $this->{$kin} : parent::__call($kin, $lot);
     }
 
-    public function __construct($path = null) {
-        if (is_string($path = path($path)) && 0 === strpos($path, PATH . D)) {
+    public function __construct(...$lot) {
+        $path = array_shift($lot) ?? "";
+        if (is_string($path = _path($path)) && 0 === strpos($path, PATH . D)) {
             $this->path = is_dir($path) ? $path : null;
         }
     }
@@ -25,7 +26,7 @@ class Folder extends Proxy {
     public function __serialize(): array {
         $lot = parent::__serialize();
         if (is_string($path = $lot['path'] ?? 0) && 0 === strpos($path, PATH . D)) {
-            $lot['path'] = '.' . strtr(substr($path, strlen(PATH)), [D => "\\"]);
+            $lot['path'] = '.' . strtr(substr($path, strlen(PATH)), D, "\\");
         }
         return $lot;
     }
@@ -33,7 +34,7 @@ class Folder extends Proxy {
     public function __toString(): string {
         if (is_string($path = $this->path)) {
             if (0 === strpos($path, PATH . D)) {
-                return '.' . strtr(substr($path, strlen(PATH)), [D => "\\"]);
+                return '.' . strtr(substr($path, strlen(PATH)), D, "\\");
             }
         }
         return "";
@@ -41,7 +42,7 @@ class Folder extends Proxy {
 
     public function __unserialize(array $lot): void {
         if (is_string($path = $lot['path'] ?? 0) && 0 === strpos($path, ".\\")) {
-            $lot['path'] = PATH . strtr(substr($path, 1), ["\\" => D]);
+            $lot['path'] = PATH . strtr(substr($path, 1), "\\", D);
         }
         parent::__unserialize($lot);
     }
@@ -83,7 +84,7 @@ class Folder extends Proxy {
     }
 
     public function link() {
-        return ($route = $this->route()) ? new Link(long($route)) : null;
+        return ($route = $this->route()) ? new Link(_link($route)) : null;
     }
 
     public function name() {
@@ -95,7 +96,7 @@ class Folder extends Proxy {
     }
 
     public function route() {
-        return is_string($path = $this->path) ? strtr(rawurlencode('/' . trim(strtr($path, [PATH . D => '/', D => '/']), '/')), ['%2F' => '/']) : null;
+        return is_string($path = $this->path) ? _route($path) : null;
     }
 
     public function seal() {
@@ -103,7 +104,7 @@ class Folder extends Proxy {
     }
 
     public function size(?string $unit = null, int $fix = 2, int $base = 1000) {
-        return is_int($size = $this->_size()) ? size($size, $unit, $fix, $base) : null;
+        return is_int($size = $this->_size()) ? _size($size, $unit, $fix, $base) : null;
     }
 
     public function stream($x = null, $deep = 0): Traversable {

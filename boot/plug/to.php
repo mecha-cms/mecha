@@ -2,155 +2,133 @@
 
 foreach ([
     'HTML' => static function (?string $value): ?string {
-        $value = htmlspecialchars_decode($value ?? "", ENT_HTML5 | ENT_QUOTES | ENT_SUBSTITUTE);
-        return "" !== $value ? $value : null;
+        return "" !== ($s = htmlspecialchars_decode($value ?? "", ENT_HTML5 | ENT_QUOTES | ENT_SUBSTITUTE)) ? $s : null;
     },
     'JSON' => static function ($value, $dent = false): ?string {
-        if ($dent) {
-            $value = json_encode($value ?? "", JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_PRESERVE_ZERO_FRACTION | JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-            if (is_int($dent)) {
-                $dent = str_repeat(' ', $dent);
-            }
-            if (is_string($dent)) {
-                $value = strtr($value, ['    ' => $dent]);
-            }
-            return "" !== $value ? $value : null;
+        $value = json_encode($value ?? "", JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_UNICODE);
+        if (false === $dent) {
+            return false !== $value ? $value : null;
         }
-        return "" !== ($value = json_encode($value ?? "", JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_PRESERVE_ZERO_FRACTION | JSON_UNESCAPED_UNICODE)) ? $value : null;
+        if (is_int($dent)) {
+            $dent = str_repeat(' ', $dent);
+        }
+        $d = $i = 0;
+        $limit = strlen($value);
+        $s = "";
+        while ($i < $limit) {
+            $c = $value[$i];
+            if ('"' === ($c = $value[$i])) {
+                $start = $i++;
+                while ($i < $limit) {
+                    $i += strcspn($value, '"' . "\\", $i);
+                    if ($c === ($value[$i] ?? 0)) {
+                        break;
+                    }
+                    $i += 2;
+                }
+                $s .= substr($value, $start, ++$i - $start);
+                continue;
+            }
+            if ('[' === $c || '{' === $c) {
+                $n = $value[$i + 1] ?? 0;
+                if (']' === $n || '}' === $n) {
+                    $i += 2;
+                    $s .= $c . $n;
+                    continue;
+                }
+                $s .= $c . "\n" . str_repeat($dent, ++$d);
+                ++$i;
+                continue;
+            }
+            if (']' === $c || '}' === $c) {
+                $s .= "\n" . str_repeat($dent, --$d) . $c;
+                ++$i;
+                continue;
+            }
+            if (',' === $c) {
+                $s .= $c . "\n" . str_repeat($dent, $d);
+                ++$i;
+                continue;
+            }
+            if (':' === $c) {
+                $s .= $c . ' ';
+                ++$i;
+                continue;
+            }
+            if ($at = strcspn($value, ',:]}')) {
+                $i += $at;
+                $s .= substr($value, $i, $at);
+                continue;
+            }
+            $s .= $c;
+            ++$i;
+        }
+        return "" !== $s ? $s : null;
     },
     'base64' => static function (?string $value): ?string {
-        return "" !== ($value = base64_encode($value ?? "")) ? $value : null;
+        return "" !== ($s = base64_encode($value ?? "")) ? $s : null;
     },
-    'camel' => "\\c",
+    'camel' => static function (?string $value, $f = false): ?string {
+        return c($value ?? "", $f);
+    },
     'entity' => static function (?string $value, $hex = false, int $pad = 4): ?string {
-        $r = "";
-        $utf8 = function_exists('mb_ord');
-        $value = (string) $value;
-        $value = $utf8 ? mb_str_split($value, 1, 'UTF-8') : str_split($value);
-        for ($i = 0, $count = count($value); $i < $count; ++$i) {
-            $v = $utf8 ? mb_ord($value[$i], 'UTF-8') : ord($value[$i]);
+        if ("" === ($value ?? "")) {
+            return null;
+        }
+        $m = function_exists('mb_ord');
+        $s = "";
+        $value = $m ? mb_str_split($value, 1, 'UTF-8') : str_split($value);
+        for ($i = 0, $n = count($value); $i < $n; ++$i) {
+            $v = $m ? mb_ord($value[$i], 'UTF-8') : ord($value[$i]);
             if ($hex) {
                 $v = dechex($v);
             }
             if ($pad) {
                 $v = str_pad($v, $pad, '0', STR_PAD_LEFT);
             }
-            $r .= '&#' . ($hex ? 'x' : "") . $v . ';';
+            $s .= '&#' . ($hex ? 'x' : "") . $v . ';';
         }
-        return "" !== $r ? $r : null;
+        return "" !== $s ? $s : null;
     },
-    'file' => static function (?string $value, string $keep = '._'): ?string {
-        if ("" === trim($value ?? "")) {
-            return null;
-        }
-        $r = [];
-        if ($value = explode('/', strtr($value, D, '/'))) {
-            $x = strtolower(trim(pathinfo($name = array_pop($value), PATHINFO_EXTENSION)));
-            $value[] = h(trim(pathinfo($name, PATHINFO_FILENAME)), '-', true, $keep) . ("" !== $x ? '.' . $x : "");
-        }
-        foreach ($value as $v) {
-            if ("" === ($v = trim($v))) {
-                continue;
-            }
-            if (strspn($v, '.') === strlen($v)) {
-                continue;
-            }
-            $r[] = h($v, '-', true, $keep);
-        }
-        return $r ? implode(D, $r) : null;
+    'kebab' => static function (?string $value, string $join = '-', $f = false): ?string {
+        return "" !== ($s = trim(h($value, $join, $f) ?? "", $join)) ? $s : null;
     },
-    'folder' => static function (?string $value, string $keep = '._'): ?string {
-        if ("" === trim($value ?? "")) {
-            return null;
-        }
-        $r = [];
-        foreach (explode('/', strtr($value, D, '/')) as $v) {
-            if ("" === ($v = trim($v))) {
-                continue;
-            }
-            if (strspn($v, '.') === strlen($v)) {
-                continue;
-            }
-            $r[] = h($v, '-', true, $keep);
-        }
-        return $r ? implode(D, $r) : null;
+    'link' => static function (?string $value): ?string {
+        return _link($value ?? "");
     },
-    'kebab' => static function (?string $value, string $join = '-', $accent = false): ?string {
-        $value = trim(h($value, $join, $accent) ?? "", $join);
-        return "" !== $value ? $value : null;
+    'lower' => static function (?string $value): ?string {
+        return l($value ?? "");
     },
-    'link' => static function (?string $value) {
-        if (0 === strpos($value = strtr($value ?? "", '/', D), $v = PATH . D)) {
-            $value = substr($value, strlen($v));
-        }
-        $r = [];
-        foreach (explode('/', rtrim(long('/' . strtr($value, D, '/')), '/')) as $v) {
-            $r[] = !empty($v) ? rawurlencode($v) : $v;
-        }
-        // The `http:` part
-        if (!empty($r[0]) && '%3A' === substr($r[0], -3)) {
-            $r[0] = substr($r[0], 0, -3) . ':';
-        }
-        // The `127.0.0.1:80` part
-        if (!empty($r[2])) {
-            $r[2] = strtr($r[2], ['%3A' => ':']);
-        }
-        return $r ? implode('/', $r) : null;
+    'pascal' => static function (?string $value, $f = false) {
+        return p($value ?? "", $f);
     },
-    'lower' => "\\l",
-    'pascal' => "\\p",
     'path' => static function (?string $value): ?string {
-        if (0 === strpos($value = strtr($value ?? "", D, '/'), $v = long('/') . '/')) {
-            $value = substr($value, strlen($v));
-        }
-        $r = [];
-        foreach (explode(D, rtrim(PATH . D . strtr($value, '/', D), D)) as $v) {
-            $r[] = !empty($v) ? rawurldecode($v) : $v;
-        }
-        $r = stream_resolve_include_path($r = implode(D, $r)) ?: $r;
-        return "" !== $r ? $r : null;
+        return _path($value ?? "");
     },
     'query' => static function (?array $value): ?string {
-        if (!$value) {
-            return null;
-        }
-        $from = [[$value, ""]];
-        $to = [];
-        while ($from) {
-            [$value, $x] = array_pop($from);
-            ksort($value);
-            foreach ($value as $k => $v) {
-                $k = $x . urlencode($k) . ("" !== $x ? ']' : "");
-                if (is_array($v)) {
-                    $from[] = [$v, $k . '['];
-                    continue;
-                }
-                // `['a' => false, 'b' => 'false', 'c' => null, 'd' => 'null']` → `b=false&d=null`
-                if (false === $v || null === $v) {
-                    continue;
-                }
-                // `['a' => true, 'b' => 'true', 'c' => ""]` → `a&b=true&c=`
-                $to[] = true === $v ? $k : $k . '=' . urlencode(s($v));
-            }
-        }
-        return $to ? '?' . implode('&', $to) : null;
+        return a2q($value ?? []);
+    },
+    'route' => static function (?string $value): ?string {
+        return _route($value ?? "");
     },
     'serial' => static function ($value): ?string {
-        return "" !== ($value = serialize($value)) ? $value : null;
+        return "" !== ($s = serialize($value)) ? $s : null;
     },
-    'snake' => static function (?string $value, $accent = false): ?string {
-        $value = trim(h($value, '_', $accent) ?? "", '_');
-        return "" !== $value ? $value : null;
+    'snake' => static function (?string $value, $f = false): ?string {
+        return static::kebab($value, '_', $f);
     },
-    'text' => "\\w",
-    'upper' => "\\u"
+    'text' => static function (?string $value, $keep = []) {
+        return w($value ?? "", $keep);
+    },
+    'upper' => static function (?string $value): ?string {
+        return u($value ?? "");
+    }
 ] as $k => $v) {
     To::_($k, $v);
 }
 
 // Alias(es)…
 foreach ([
-    'files' => 'folder',
     'html' => 'HTML'
 ] as $k => $v) {
     To::_($k, To::_($v));

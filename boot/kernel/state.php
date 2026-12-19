@@ -21,7 +21,7 @@ class State extends Proxy {
         if (parent::_($key)) {
             return $this->__call($key);
         }
-        return self::get(p2f($key));
+        return self::get(k2n($key));
     }
 
     public function __invoke(...$lot): mixed {
@@ -33,7 +33,7 @@ class State extends Proxy {
     }
 
     public function __set(string $key, $value = null): void {
-        self::set(p2f($key), $value);
+        self::set(k2n($key), $value);
     }
 
     public function __serialize(): array {
@@ -50,7 +50,7 @@ class State extends Proxy {
     }
 
     public function __unset(string $key): void {
-        self::let(p2f($key));
+        self::let(k2n($key));
     }
 
     public function count(): int {
@@ -86,7 +86,7 @@ class State extends Proxy {
         if (parent::_($kin)) {
             return parent::__callStatic($kin, $lot);
         }
-        $kin = p2f($kin); // `fooBar_baz` → `foo-bar_baz`
+        $kin = k2n($kin); // `fooBar_baz` → `foo-bar_baz`
         if ($lot) {
             $value = self::get($kin);
             // Asynchronous value
@@ -119,7 +119,7 @@ class State extends Proxy {
         // `State::get('a')`
         if (isset($key) && !is_array($key)) {
             $r = self::$lot[$c] ?? [];
-            $r = get($r, (string) $key);
+            $r = _get($r, (string) $key);
             return $array ? $r : o($r);
         }
         // `State::get()`
@@ -145,7 +145,7 @@ class State extends Proxy {
             }
         // `State::let('a')`
         } else if (isset($key) && !is_array($key)) {
-            let(self::$lot[$c], (string) $key);
+            _let(self::$lot[$c], (string) $key);
         // `State::let()`
         } else {
             self::$lot[$c] = [];
@@ -158,17 +158,17 @@ class State extends Proxy {
         if (is_array($key)) {
             if (array_is_list($key)) {
                 foreach ($key as $k) {
-                    set($r, $k, $value);
+                    _set($r, $k, $value);
                 }
             } else {
                 foreach ($key as $k => $v) {
-                    set($r, $k, $v);
+                    _set($r, $k, $v);
                 }
             }
         } else {
-            set($r, $key, $value);
+            _set($r, $key, $value);
         }
-        self::$lot[$c] = patch(self::$lot[$c] ?? [], $r);
+        self::$lot[$c] = array_replace_recursive(self::$lot[$c] ?? [], $r);
     }
 
 }

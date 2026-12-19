@@ -10,7 +10,7 @@ class Time extends Proxy {
     }
 
     public function __construct($value = null) {
-        $this->zone = zone();
+        $this->zone = _zone();
         if (is_numeric($value)) {
             $this->value = date('Y-m-d H:i:s', (int) $value);
         } else if (is_string($value) && strspn($value, '-0123456789') >= 19 && 5 === substr_count($value, '-')) {
