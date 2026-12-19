@@ -308,7 +308,7 @@ function _cookie(...$lot) {
         'httponly' => true, // Safe by default
         'path' => '/',
         'samesite' => 'Strict', // Safe by default
-        'secure' => 443 === $port || 'off' !== ($_SERVER['HTTPS'] ?? 'off')
+        'secure' => 443 === (int) ($_SERVER['SERVER_PORT'] ?? 0) || 'off' !== ($_SERVER['HTTPS'] ?? 'off')
     ], $with);
     if (is_string($with['expires'])) {
         $with['expires'] = strtotime($with['expires']);
@@ -1606,7 +1606,7 @@ function k(string $folder, $x = null, $deep = 0, $keys = true, $query = [], $con
         }
         // Find by query in file content…
         if ($content && is_file($path)) {
-            foreach (stream($path, 4096) as $s) {
+            foreach (_stream($path, 4096) as $s) {
                 if (false !== strpbrk($s, $bin)) {
                     continue 2; // Maybe binary, skip!
                 }
