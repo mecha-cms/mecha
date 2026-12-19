@@ -173,7 +173,7 @@ class Link extends Proxy {
 
     public function query(array $lot = []) {
         if ($lot) {
-            return q2a(array_replace_recursive(a2q($this->_query()), $lot));
+            return a2q(array_replace_recursive(q2a($this->_query() ?? ""), $lot));
         }
         return $this->_query();
     }

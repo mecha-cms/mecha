@@ -703,7 +703,7 @@ function _like(string $path, string $glob) {
     return $d(0, 0);
 }
 
-function _limit(array $value, int $at, ?int $limit = null, $keys = false) {
+function _limit(array $value, int $limit = 5, $keys = false) {
     return _slice($value, 0, $limit, $keys);
 }
 
@@ -1356,7 +1356,7 @@ function k2n(string $value, $f = false) {
 }
 
 function n2k(string $value, $f = false) {
-    $s = implode("\\", map(explode(P, strtr($value, "\\/", P . P)), static function ($v) use ($f) {
+    $s = implode("\\", _map(explode(P, strtr($value, "\\/", P . P)), static function ($v) use ($f) {
         return c(strtr($v, ['.' => '__']), $f, '_');
     }));
     return "" !== $s ? $s : null;
