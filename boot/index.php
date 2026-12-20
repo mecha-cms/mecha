@@ -724,11 +724,11 @@ function _link(string $of) {
     }
     // `_link('/foo/bar')`
     if (0 === strpos($of, '/')) {
-        return $base . (strspn($of = substr($of, 1), '?&#') ? "" : '/') . $of;
+        return $base . (strspn($of = substr($of, 1), '#&?') ? "" : '/') . $of;
     }
-    $path = substr($v = $current, 0, strcspn($v, '?&#'));
+    $path = substr($v = $current, 0, strcspn($v, '#&?'));
     // `_link('foo/bar')`
-    if ($of && strcspn($of, '.?&#') && $path !== $base) {
+    if ($of && strcspn($of, '#&.?') && $path !== $base) {
         $path = dirname($path);
     }
     // `_link('../foo/bar')`
@@ -898,6 +898,7 @@ function _patch(array $value, ...$values) {
 
 function _path(string $of) {
     static $base = _link("") . '/';
+    $of = substr($of, 0, strcspn($of, '#&?'));
     if (0 === strpos($of, $base)) {
         $of = strtr(substr($of, strlen($base)), '/', D);
         $of = PATH . ("" !== $of ? D . $of : "");
