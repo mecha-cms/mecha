@@ -372,42 +372,28 @@ function _eat(string $value) {
 }
 
 function _exist($path, $type = null) {
-    static $c = [];
-    $is = match ($type) {
-        0 => 'is_dir',
-        1 => 'is_file',
-        default => 0
-    };
     foreach ((array) $path as $v) {
         if (!$v) {
             continue;
         }
-        if (isset($c[$is][$v])) {
-            if (false !== $c[$is][$v]) {
-                return $c[$is][$v];
-            }
-            continue;
-        }
         if ($r = stream_resolve_include_path($v)) {
-            if (!$is || $is($r)) {
-                return ($c[$is][$v] = $r);
+            if (null === $type || (0 === $type && is_dir($r)) || (1 === $type && is_file($r))) {
+                return $r;
             }
-            $c[$is][$v] = false;
             continue;
         }
         if (strcspn($v, '*?[{') === strlen($v)) {
-            $c[$is][$v] = false;
             continue;
         }
-        foreach (_spew($v) as $vv) {
-            foreach (glob($vv, GLOB_NOESCAPE | GLOB_NOSORT) ?: [] as $r) {
+        $spew = false === strpos($v, '{') ? [$v] : _spew($v);
+        foreach ($spew as $s) {
+            foreach (glob($s, GLOB_NOESCAPE | GLOB_NOSORT) ?: [] as $r) {
                 $r = stream_resolve_include_path($r);
-                if ($r && (!$is || $is($r))) {
-                    return ($c[$is][$v] = $r);
+                if ($r && (null === $type || (0 === $type && is_dir($r)) || (1 === $type && is_file($r)))) {
+                    return $r;
                 }
             }
         }
-        $c[$is][$v] = false;
     }
     return false;
 }
@@ -1190,8 +1176,7 @@ function _sort(array $from, $sort = 1, $keys = false, $that = null, $scope = 'st
     return $lot;
 }
 
-function _spew(string $path) {
-    $i = 0;
+function _spew(string $path, int $i = 0) {
     $limit = strlen($path);
     while ($i < $limit) {
         $i += strcspn($path, '{', $i);
@@ -1226,7 +1211,7 @@ function _spew(string $path) {
         $end = substr($path, $eat + 1);
         $start = substr($path, 0, $i);
         foreach ($r as $part) {
-            yield from _spew($start . $part . $end);
+            yield from _spew($start . $part . $end, $i);
         }
         return;
     }
