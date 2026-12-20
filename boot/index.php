@@ -2169,8 +2169,9 @@ try {
     }
 }
 
-_status(403, ['x-powered-by' => 'Mecha/' . VERSION]);
+_status(403);
 _type('text/' . (error_get_last() ? 'plain' : 'html'));
+_with('x-powered-by', 'Mecha/' . VERSION);
 
 _zone($state->zone);
 
