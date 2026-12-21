@@ -80,8 +80,8 @@ class Link extends Proxy {
         return null;
     }
 
-    public function __construct(?string $value = null) {
-        if (0 === strpos($value = $value ?? "", '//')) {
+    public function __construct(...$lot) {
+        if (0 === strpos($value = array_shift($lot) ?? "", '//')) {
             $value = 'http:' . $value; // Force scheme
         }
         extract(parse_url($value) ?: [], EXTR_SKIP);
@@ -112,7 +112,7 @@ class Link extends Proxy {
     }
 
     public function __toString(): string {
-        return (string) $this->current();
+        return (string) $this->full();
     }
 
     public function __unserialize(array $lot): void {
@@ -123,19 +123,16 @@ class Link extends Proxy {
         unset($this->lot[$key]);
     }
 
-    public function base($path = false, $query = false, $hash = false) {
-        $hash = true === $hash ? $this->_hash() : (is_string($hash) && "" !== ($hash = trim($hash, '#')) ? '#' . $hash : "");
-        $path = true === $path ? $this->_path() : (is_array($path) ? $this->path($path) : (is_string($path) && "" !== ($path = trim($path, '/')) ? '/' . $path : ""));
-        $query = true === $query ? $this->_query() : (is_array($query) ? $this->query($query) : (is_string($query) && "" !== ($query = trim($query, '&?')) ? '?' . $query : ""));
-        return $this->_scheme() . $this->_host() . $this->_port() . $path . $query . $hash;
+    public function base() {
+        return $this->to(false, false, false);
     }
 
     public function count(): int {
         return count($this->lot);
     }
 
-    public function current($query = true, $hash = true) {
-        return $this->base(true, $query, $hash);
+    public function full($query = true, $hash = true) {
+        return $this->to(true, $query, $hash);
     }
 
     public function getIterator(): Traversable {
@@ -176,6 +173,13 @@ class Link extends Proxy {
             return a2q(array_replace_recursive(q2a($this->_query() ?? ""), $lot));
         }
         return $this->_query();
+    }
+
+    public function to($path = true, $query = false, $hash = false) {
+        $hash = true === $hash ? $this->_hash() : (is_string($hash) && "" !== ($hash = trim($hash, '#')) ? '#' . $hash : "");
+        $path = true === $path ? $this->_path() : (is_array($path) ? $this->path($path) : (is_string($path) && "" !== ($path = trim($path, '/')) ? '/' . $path : ""));
+        $query = true === $query ? $this->_query() : (is_array($query) ? $this->query($query) : (is_string($query) && "" !== ($query = trim($query, '&?')) ? '?' . $query : ""));
+        return $this->_scheme() . $this->_host() . $this->_port() . $path . $query . $hash;
     }
 
 }

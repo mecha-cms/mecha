@@ -1,6 +1,6 @@
 <?php
 
-class Lot extends Proxy {
+class Batch extends Proxy {
 
     protected $join;
     protected $lot;

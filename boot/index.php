@@ -696,10 +696,10 @@ function _limit(array $value, int $limit = 5, $keys = false) {
 function _link(string $of) {
     static $link = _top('link');
     static $base = $link->base();
-    static $current = $link->current();
+    static $full = $link->full();
     // `_link("")`
     if ("" === $of) {
-        return $current;
+        return $full;
     }
     // `_link('/')`
     if ('/' === $of) {
@@ -726,7 +726,7 @@ function _link(string $of) {
     if (0 === strpos($of, '/')) {
         return $base . (strspn($of = substr($of, 1), '#&?') ? "" : '/') . $of;
     }
-    $path = substr($v = $current, 0, strcspn($v, '#&?'));
+    $path = substr($v = $full, 0, strcspn($v, '#&?'));
     // `_link('foo/bar')`
     if ($of && strcspn($of, '#&.?') && $path !== $base) {
         $path = dirname($path);
@@ -1441,6 +1441,10 @@ function b($value, array $range = [0, null]) {
     return max(min($value, $range[1] ?? INF), $range[0] ?? -INF);
 }
 
+function batch(...$lot) {
+    return Batch::from(...$lot);
+}
+
 function c(string $value, $f = false, string $keep = "") {
     $s = strtr(preg_replace_callback('/([^\p{L}\p{M}\p{N}])([\p{L}\p{M}\p{N}])/u', static function ($m) use ($keep) {
         if (false !== strpos($keep, $m[1])) {
@@ -1609,10 +1613,6 @@ function k(string $folder, $x = null, $deep = 0, $keys = true, $query = [], $con
 
 function l(string $value) {
     return "" !== ($s = function_exists($f = 'mb_strtolower') ? $f($value) : strtolower($value)) ? $s : null;
-}
-
-function lot(...$lot) {
-    return Lot::from(...$lot);
 }
 
 function m($value, array $a, array $b) {
