@@ -739,7 +739,7 @@ function _link(string $of) {
     // `_link('.\foo\bar')`
     if (0 === strpos($of = strtr($of, '/', D), $eat = PATH . D)) {
         $of = strtr(substr($of, strlen($eat)), D, '/');
-        return $base . ("" !== $of ? '/' . $of : "");
+        return $base . ("" !== $of ? '/' . implode('/', _map(explode('/', $of, fn ($v) => rawurlencode($v)))) : "");
     }
     return strtr(rtrim($path . '/' . ltrim($of, '/'), '/'), [
         '/#' => '#',
@@ -898,10 +898,10 @@ function _patch(array $value, ...$values) {
 
 function _path(string $of) {
     static $base = _link("") . '/';
-    $of = substr($of, 0, strcspn($of, '#&?'));
     if (0 === strpos($of, $base)) {
+        $of = substr($of, 0, strcspn($of, '#&?'));
         $of = strtr(substr($of, strlen($base)), '/', D);
-        $of = PATH . ("" !== $of ? D . $of : "");
+        $of = PATH . ("" !== $of ? D . rawurldecode($of) : "");
     } else if (0 === strpos($of = strtr($of, '/', D), D) && 0 !== strpos($of, PATH . D)) {
         $of = PATH . $of;
     }
