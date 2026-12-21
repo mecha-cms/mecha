@@ -1334,36 +1334,36 @@ function _zone(?string $zone = null) {
     return date_default_timezone_set($zone);
 }
 
+function c2n(string $value, $f = false) {
+    return "" !== ($s = strtr(h(strtr(l($value) ?? "", ['__' => '.']), '-', $f, "\\/.") ?? "", "\\", '/')) ? $s : null;
+}
+
+function f2n(string $value, $f = false) {
+    return "" !== ($s = strtr(f($value, $f, "\\/_") ?? "", ["\\" => '/', ' ' => '-', '_' => '-', '__' => '.'])) ? $s : null;
+}
+
 function k2n(string $value, $f = false) {
-    $s = implode("\\", _map(explode(P, strtr($value, "\\/", P . P)), static function ($v) use ($f) {
-        return c(strtr($v, ['.' => '__']), $f, '_');
-    }));
-    return "" !== $s ? $s : null;
+    return "" !== ($s = strtr(h($value, '-', $f, "\\/_") ?? "", ["\\" => '/', '__' => '.'])) ? $s : null;
+}
+
+function n2c(string $value, $f = false) {
+    return "" !== ($s = strtr(u(f($value, $f, "\\/-.") ?? "") ?? "", [' ' => '_', '-' => '_', '.' => '__', '/' => "\\"])) ? $s : null;
+}
+
+function n2f(string $value, $f = false) {
+    return "" !== ($s = strtr(f($value, $f, "\\/-.") ?? "", [' ' => '_', '-' => '_', '.' => '__', '/' => "\\"])) ? $s : null;
 }
 
 function n2k(string $value, $f = false) {
-    $s = implode("\\", _map(explode(P, strtr($value, "\\/", P . P)), static function ($v) use ($f) {
-        return c(strtr($v, ['.' => '__']), $f, '_');
-    }));
-    return "" !== $s ? $s : null;
+    return "" !== ($s = strtr(c(f($value, $f, "\\/.") ?? "", $f, "\\/.") ?? "", ['.' => '__', '/' => "\\"])) ? $s : null;
 }
 
 function n2o(string $value, $f = false) {
-    $s = implode("\\", _map(explode(P, strtr($value, "\\/", P . P)), static function ($v) use ($f) {
-        return p(strtr($v, ['.' => '__']), $f, '_');
-    }));
-    return "" !== $s ? $s : null;
+    return "" !== ($s = strtr(p(f($value, $f, "\\/.") ?? "", $f, "\\/.") ?? "", ['.' => '__', '/' => "\\"])) ? $s : null;
 }
 
 function o2n(string $value, $f = false) {
-    $s = implode(D, _map(explode(P, strtr($value, "\\/", P . P)), static function ($v) use ($f) {
-        return ltrim(strtr(h($v, '-', $f, '_') ?? "", [
-            '_-' => '_',
-            '__-' => '.',
-            '__' => '.'
-        ]), '-');
-    }));
-    return "" !== $s ? $s : null;
+    return "" !== ($s = strtr(trim(k2n($value, $f), '-'), ['.-' => '.', '/-' => '/', '_-' => '_'])) ? $s : null;
 }
 
 _share(1, 'f', [
@@ -1807,7 +1807,7 @@ function u(string $value) {
     return "" !== ($s = function_exists($f = 'mb_strtoupper') ? $f($value) : strtoupper($value)) ? $s : null;
 }
 
-function v(string $value, string $c = "'", string $d = '!#$()*+-.:<=>?[]^{|}', ?string $e = null) {
+function v(string $value, string $c = "'", string $d = '!#$()*+-./:<=>?[]^{|}', ?string $e = null) {
     $c .= $d;
     if ("" === ($s = $value) || false === strpos($s, "\\")) {
         return "" !== $s ? $s : null;
@@ -1837,7 +1837,7 @@ function w(string $value, $keep = [], $break = false) {
     return "" !== $s ? $s : null;
 }
 
-function x(string $value, string $c = "'", string $d = '!#$()*+-.:<=>?[]^{|}', ?string $e = null) {
+function x(string $value, string $c = "'", string $d = '!#$()*+-./:<=>?[]^{|}', ?string $e = null) {
     $c .= $d;
     if ("" === ($s = $value) || strcspn($s, $c . "\\") === strlen($s)) {
         return "" !== $s ? $s : null;
