@@ -90,7 +90,7 @@ function _apart(string $value, array $raw = [], array $void = []) {
     $void = $void ? array_flip($void) : [];
     while ($i < $limit) {
         $c = $s[$i];
-        // <https://www.w3.org/TR/xml#sec-references>
+        // <https://www.w3.org/TR/xml#NT-Reference>
         if ('&' === $c && false !== ($n = strpos($s, ';', $i))) {
             $r[] = [substr($s, $i, $n -= $i - 1), -1];
             $i += $n;
@@ -99,26 +99,33 @@ function _apart(string $value, array $raw = [], array $void = []) {
         if ('<' === $c) {
             $c = $s[$i + 1] ?? 0;
             if ('!' === $c) {
-                // <https://www.w3.org/TR/xml#sec-comments>
+                // <https://www.w3.org/TR/xml#NT-Comment>
                 if (0 === substr_compare($s, '--', $i + 2, 2) && false !== ($n = strpos($s, '-->', $i))) {
                     $r[] = [substr($s, $i, $n -= $i - 3), 1];
                     $i += $n;
                     continue;
                 }
-                // <https://www.w3.org/TR/xml#sec-cdata-sect>
+                // <https://www.w3.org/TR/xml#NT-CDSect>
                 if (0 === substr_compare($s, '[CDATA[', $i + 2, 7) && false !== ($n = strpos($s, ']]>', $i))) {
                     $r[] = [substr($s, $i, $n -= $i - 3), 1];
                     $i += $n;
                     continue;
                 }
-                // <https://www.w3.org/TR/xml#sec-entexpand>
-                // <https://www.w3.org/TR/xml#vc-roottype>
+                // <https://www.w3.org/TR/xml#NT-conditionalSect>
                 $d = 0;
                 $n = 2;
                 while ($i + $n < $limit) {
                     $c = $s[$i + $n++];
                     if ("'" === $c || '"' === $c) {
                         $n += strcspn($s, $c, $i + $n) + 1;
+                        continue;
+                    }
+                    if ('<' === $c && 0 === substr_compare($s, '!--', $i + $n, 3)) {
+                        if (false === ($e = strpos($s, '-->', $i + $n + 3))) {
+                            $n = $limit - $i;
+                            break;
+                        }
+                        $n = $e + 3 - $i;
                         continue;
                     }
                     if ('[' === $c) {
@@ -133,7 +140,7 @@ function _apart(string $value, array $raw = [], array $void = []) {
                 $i += $n;
                 continue;
             }
-            // <https://www.w3.org/TR/xml#sec-pi>
+            // <https://www.w3.org/TR/xml#NT-PI>
             if ('?' === $c) {
                 $n = 2;
                 while ($i + $n < $limit) {
@@ -151,7 +158,8 @@ function _apart(string $value, array $raw = [], array $void = []) {
                 $i += $n;
                 continue;
             }
-            // <https://www.w3.org/TR/xml#sec-starttags>
+            // <https://www.w3.org/TR/xml/#NT-ETag>
+            // <https://www.w3.org/TR/xml/#NT-STag>
             $n = 1;
             while ($i + $n < $limit) {
                 $c = $s[$i + $n++];
@@ -164,24 +172,20 @@ function _apart(string $value, array $raw = [], array $void = []) {
                 }
             }
             $v = [substr($s, $i, $n), 2, $n];
-            // <https://www.w3.org/TR/xml#d0e2480>
-            if ('/' === ($s[$i + $n - 1] ?? 0)) {
+            // <https://www.w3.org/TR/xml/#NT-EmptyElemTag>
+            if ('/' === ($s[$i + $n - 2] ?? 0)) {
                 $v[1] = 1;
                 $v[3] = true;
             } else {
                 if (isset($raw[$k = substr($s, $i + 1, strcspn($s, " \f\n\r\t\v>", $i + 1))])) {
-                    $eat = $i + $n;
+                    $eat = min($i + $n, $limit);
+                    $m = strlen($k) + 2;
                     while (false !== ($e = strpos($s, '</' . $k, $eat))) {
-                        $eat = $e + strlen($k) + 2;
-                        $eat += strspn($s, " \f\n\r\t\v", $eat);
-                        if ('>' === ($s[$eat] ?? 0)) {
+                        $eat = $e + $m;
+                        if ('>' === ($s[$eat += strspn($s, " \f\n\r\t\v", $eat)] ?? 0)) {
                             $r[] = [substr($s, $i, ++$eat - $i), 1, $n, $e - ($i = $eat)];
                             continue 2;
                         }
-                        if (false === ($e = strpos($s, '>', $eat))) {
-                            break;
-                        }
-                        ++$e;
                     }
                     $r[] = [substr($s, $i), 1, $n, null];
                     break;
