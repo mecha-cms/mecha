@@ -739,7 +739,7 @@ function _link(string $of) {
     // `_link('.\foo\bar')`
     if (0 === strpos($of = strtr($of, '/', D), $eat = PATH . D)) {
         $of = strtr(substr($of, strlen($eat)), D, '/');
-        return $base . ("" !== $of ? '/' . implode('/', _map(explode('/', $of, fn ($v) => rawurlencode($v)))) : "");
+        return $base . ("" !== $of ? '/' . implode('/', _map(explode('/', $of), fn ($v) => rawurlencode($v))) : "");
     }
     return strtr(rtrim($path . '/' . ltrim($of, '/'), '/'), [
         '/#' => '#',
@@ -1583,7 +1583,7 @@ function j(array $a, array $b) {
 }
 
 function k(string $folder, $x = null, $deep = 0, $keys = true, $query = [], $content = false) {
-    static $bin = "\0\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f";
+    static $bin = "\0\x1\x2\x3\x4\x5\x6\x7\x8\xb\xc\xe\xf";
     $strict = ($s = implode(' ', $query = (array) $query)) !== strtolower($s);
     foreach (g($folder, $x, $deep, $keys) as $k => $v) {
         $path = $keys ? $k : $v;
